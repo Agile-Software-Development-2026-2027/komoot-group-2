@@ -11,10 +11,80 @@
   padding: 24px 16px;
 }
 
+.explore-header {
+  margin-bottom: 16px;
+}
+
 .explore-title {
   margin: 0 0 18px;
   font-size: 22px;
   color: #0f172a;
+}
+
+.explore-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  background: #f8fafc;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.search-group {
+  flex: 1 1 200px;
+}
+
+.control-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.search-input,
+.select-control {
+  padding: 8px 12px;
+  font-size: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-input:focus,
+.select-control:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.sort-select {
+  font-weight: 500;
+}
+
+.btn-reset {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-reset:hover {
+  background: #fee2e2;
 }
 
 .explore-message {
@@ -25,10 +95,48 @@
   color: #b91c1c;
 }
 
+.no-match-box {
+  text-align: center;
+  padding: 48px 24px;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  margin-top: 16px;
+}
+
+.no-match-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.no-match-subtitle {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.btn-clear-filters {
+  padding: 8px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-clear-filters:hover {
+  background: #1d4ed8;
+}
+
 .route-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 .route-card {
@@ -37,6 +145,15 @@
   border-radius: 14px;
   overflow: hidden;
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.route-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
 }
 
 .route-card-img {
@@ -88,20 +205,16 @@
   text-transform: uppercase;
 }
 
+.badge-nearby {
+  background: #dcfce7;
+  color: #15803d;
+}
+
 .route-card-stats {
   margin: 10px 0 0;
   font-size: 13px;
   color: #334155;
-}
-
-a.route-card {
-  display: block;
-  text-decoration: none;
-  color: inherit;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-a.route-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
 }

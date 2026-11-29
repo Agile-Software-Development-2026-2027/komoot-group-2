@@ -1,5 +1,81 @@
 <section class="explore">
-  <h2 class="explore-title">Explore routes</h2>
+  <div class = "explore-header">
+      <h2 class="explore-title">Explore routes</h2>
+  </div>
+
+  <!-- Filter and order -->
+  <div class="explore-controls">
+    <div class="control-group search-group">
+      <label for="route-search" class="control-label">Search</label>
+      <input
+        id="route-search"
+        type="text"
+        class="search-input"
+        placeholder="Filter by name…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+      />
+    </div>
+
+    <!-- Category Filter -->
+    <div class="control-group">
+      <label for="category-filter" class="control-label">Category</label>
+      <select
+        id="category-filter"
+        class="select-control"
+        [ngModel]="selectedCategory()"
+        (ngModelChange)="selectedCategory.set($event)"
+      >
+        <option value="ALL">All Categories</option>
+        <option value="HIKING">Hiking</option>
+        <option value="CYCLING">Cycling</option>
+        <option value="RUNNING">Running</option>
+        <option value="WALKING">Walking</option>
+      </select>
+    </div>
+
+    <!-- Difficulty filter -->
+    <div class="control-group">
+      <label for="difficulty-filter" class="control-label">Difficulty</label>
+      <select
+        id="difficulty-filter"
+        class="select-control"
+        [ngModel]="selectedDifficulty()"
+        (ngModelChange)="selectedDifficulty.set($event)"
+      >
+        <option value="ALL">All Difficulties</option>
+        <option value="EASY">Easy</option>
+        <option value="MEDIUM">Intermediate</option>
+        <option value="HARD">Hard</option>
+      </select>
+    </div>
+
+    <!-- Ordering -->
+    <div class="control-group">
+      <label for="sort-by" class="control-label">Sort by</label>
+      <select
+        id="sort-by"
+        class="select-control sort-select"
+        [ngModel]="sortBy()"
+        (ngModelChange)="sortBy.set($event)"
+      >
+        <option value="nearby">Nearest to you</option>
+        <option value="difficulty-asc">Difficulty: Easy to Hard</option>
+        <option value="difficulty-desc">Difficulty: Hard to Easy</option>
+        <option value="distance-asc">Distance: Short to Long</option>
+        <option value="distance-desc">Distance: Long to Short</option>
+        <option value="elevation-asc">Elevation gain: Low to High</option>
+        <option value="elevation-desc">Elevation gain: High to Low</option>
+      </select>
+    </div>
+
+    <!-- Reset filters (if actives) -->
+    @if (hasActiveFilters()) {
+      <button type="button" class="btn-reset" (click)="resetFilters()">
+        Reset filters
+      </button>
+    }
+  </div>
 
   @if (loading()) {
     <p class="explore-message">Loading…</p>
@@ -7,6 +83,14 @@
     <p class="explore-message explore-error" role="alert">{{ message }}</p>
   } @else if (routes().length === 0) {
     <p class="explore-message">No public routes yet.</p>
+  } @else if (filteredAndSortedRoutes().length === 0) {
+    <div class="no-match-box" role="status">
+      <p class="no-match-title">No routes match the selected filters.</p>
+      <p class="no-match-subtitle">Try adjusting your filters or search keywords.</p>
+      <button type="button" class="btn-clear-filters" (click)="resetFilters()">
+        Clear all filters
+      </button>
+    </div>
   } @else {
     <div class="route-grid">
       @for (route of routes(); track route.id) {
@@ -22,10 +106,14 @@
             <div class="route-card-badges">
               <span class="badge">{{ route.category }}</span>
               <span class="badge">{{ route.difficulty }}</span>
+              @if (formatDistanceFromUser(route.distanceFromUserKm); as distFromMe) {
+                <span class="badge badge-nearby">{{ distFromMe }}</span>
+              }
             </div>
             <p class="route-card-stats">
-              {{ formatDistance(route.distanceMeters) }} ·
-              {{ formatTime(route.estimatedTimeInMinutes) }}
+              <span>{{ formatDistance(route.distanceMeters) }}</span> ·
+              <span>{{ formatTime(route.estimatedTimeInMinutes) }}</span> ·
+              <span>Ascent: {{ formatElevation(route.elevationGain) }}</span>
             </p>
           </div>
         </a>
