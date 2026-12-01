@@ -90,6 +90,7 @@ function trackTimeMatch (track:GpxTrack, filters: RouteFilters): boolean {
     return timeMatch(hours, filters);
 }
 // time to cover the whole public route and compare with filter
+
 export function pubRouteTimeMatch (route: PublicRouteData, filters: RouteFilters): boolean {
     const minutes= route.estimatedTimeInMinutes;
     if (minutes == null) {
@@ -142,6 +143,7 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
   const values= elevations.filter ((el): el is number => el !== null);
    return values.length>0 ? Math.max(...values) : null; 
 }
+
  function ascentFromElevations (elevations: (number | null)[]): number|null{
     const stats= computeElevationStats(elevations);
     if(!stats) return null;

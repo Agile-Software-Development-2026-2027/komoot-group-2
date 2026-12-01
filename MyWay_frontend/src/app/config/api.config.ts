@@ -18,6 +18,7 @@ export const WAYPOINT_ENDPOINTS = {
 export const ROUTE_ENDPOINTS = {
   publish: `${API_BASE_URL}/api/routes/publish`,
   publicList: `${API_BASE_URL}/api/routes/public`,
+  search: `${API_BASE_URL}/api/routes/search`,
   nearby: `${API_BASE_URL}/api/routes/nearby`,
   mine: `${API_BASE_URL}/api/routes/mine`,
   publicDetails: (id: number) => `${API_BASE_URL}/api/routes/public/${id}`,
@@ -29,6 +30,9 @@ export const FOLDER_ENDPOINTS = {
   folders: `${API_BASE_URL}/api/folders`,
   savedRoutes: `${API_BASE_URL}/api/saved-routes`,
 } as const;
+
+/** GET returns the statistics computed on the routes in the user's folders (login required). */
+export const STATISTICS_ENDPOINT = `${API_BASE_URL}/api/statistics`;
 
 /** GET ?fromLat=&fromLon=&toLat=&toLon= returns the walking route between two points. */
 export const ROUTING_ENDPOINT = `${API_BASE_URL}/api/routing`;

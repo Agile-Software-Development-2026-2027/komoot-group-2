@@ -161,7 +161,7 @@ describe('matchWaypoint', () => {
     ]);
     expect(matchWaypoint(waypoint, filters({ center: CENTER, radiusKm: 50, time: 3 })).failed).toEqual([]);
   });
-
+  
   it('reports a waypoint over the chosen altitude, and keeps one without altitude', () => {
     expect(matchWaypoint(makeWaypoint(NEAR_LAT, { ele: 3000 }), filters({ maxAltitude: 2000 })).failed).toEqual([
       'Outside the selected elevation',
