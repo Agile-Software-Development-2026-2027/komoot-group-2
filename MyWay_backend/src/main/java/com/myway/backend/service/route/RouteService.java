@@ -111,7 +111,7 @@ public class RouteService {
             return List.of();
         }
         return routeRepository
-                .findByIsPublicTrueAndReportsIsEmptyAndNameContainingIgnoreCaseOrderByNameAsc(query.trim())
+                .searchPublicWithoutReports(query.trim())
                 .stream()
                 .map(route -> toSummary(route, false))
                 .toList();

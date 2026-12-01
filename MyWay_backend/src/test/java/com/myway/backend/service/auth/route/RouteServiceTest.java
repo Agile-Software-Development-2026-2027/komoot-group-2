@@ -168,8 +168,7 @@ class RouteServiceTest {
         assertTrue(routeService.searchPublicRoutes("   ").isEmpty());
         assertTrue(routeService.searchPublicRoutes(null).isEmpty());
 
-        verify(routeRepository, never())
-                .findByIsPublicTrueAndReportsIsEmptyAndNameContainingIgnoreCaseOrderByNameAsc(any());
+        verify(routeRepository, never()).searchPublicWithoutReports(any());
     }
 
     @Test
@@ -185,7 +184,7 @@ class RouteServiceTest {
                 .estimatedTimeInMinutes(110)
                 .isPublic(true)
                 .build();
-        when(routeRepository.findByIsPublicTrueAndReportsIsEmptyAndNameContainingIgnoreCaseOrderByNameAsc("vesuvio"))
+        when(routeRepository.searchPublicWithoutReports("vesuvio"))
                 .thenReturn(List.of(route));
 
         List<RouteSummaryDTO> results = routeService.searchPublicRoutes("  vesuvio  ");
