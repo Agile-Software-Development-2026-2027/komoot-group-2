@@ -3,9 +3,13 @@ import type { GpxTrack,GpxWaypoint, RouteDifficulty } from '../services/gpx.serv
 import type { LatLon } from '../services/route-planner.service';
 import { computeElevationStats } from './route-stats';
 import type { RoutePoint, PublishedRoute} from '../services/route-publishing.service';
-
+/** The data of a public route that the filters use (a published route and a nearby route both have it) */
+export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes'>;
 
 export const MAX_ALTITUDE_METERS=8000;
+export const DEFAULT_ROUTE_KM=5;
+export const MIN_ROUTE_KM = 1;
+export const MIN_RADIUS_KM =1;
 export const DEFAULT_RADIUS_KM=5;
 export const INITIAL_RADIUS_SLIDE_MAX_KM =50;
 export const DEFAULT_TIME_HOUR= 0.5;
@@ -70,15 +74,6 @@ function trackRadiusMatch (track: GpxTrack, filters: RouteFilters): boolean {
 export function pubRouteRadiusMatch(points:RoutePoint[], filters: RouteFilters): boolean{
      return radiusMatch(startPointPublicRoute(points), filters);
 }
-
-// The slider of radius has no limit because when it reaches the end it doubles each time
-export function radiusSliderMax (radiusKm: number): number {
-    let max = INITIAL_RADIUS_SLIDE_MAX_KM;
-    while (radiusKm >= max) {
-        max*=2;
-    }
-    return max; 
-}
 // hours needed to be compared with the maximum time chosen by the user
 function timeMatch( hours:number |null , filters: RouteFilters): boolean {
       const maxHours= filters.time;
@@ -95,7 +90,7 @@ function trackTimeMatch (track:GpxTrack, filters: RouteFilters): boolean {
     return timeMatch(hours, filters);
 }
 // time to cover the whole public route and compare with filter
-export function pubRouteTimeMatch (route: PublishedRoute, filters: RouteFilters): boolean {
+export function pubRouteTimeMatch (route: PublicRouteData, filters: RouteFilters): boolean {
     const minutes= route.estimatedTimeInMinutes;
     if (minutes == null) {
         return timeMatch(null,filters);
@@ -103,14 +98,7 @@ export function pubRouteTimeMatch (route: PublishedRoute, filters: RouteFilters)
     const hours = minutes/60;
     return timeMatch(hours,filters);
 }
-// The slider of time has non limit because when it reaches the end it doubles each time
-export function timeSliderMax (timeHour: number): number {
-    let max= INITIAL_TIME_SLIDE_MAX_HOUR;
-    while (timeHour>= max) {
-        max*=2;
-    }
-    return max;
-}
+
 // filter of time for waypoints
 function waypointTime (waypoint: GpxWaypoint, filters: RouteFilters ): boolean {
     const center = filters.center;
@@ -133,7 +121,7 @@ function trackLengthMatches (track: GpxTrack, filters: RouteFilters) : boolean {
  const km= meters/1000;
  return  lengthMatches(km, filters);
 }
-export function pubRouteLengthMatches(route: PublishedRoute, filters: RouteFilters): boolean{
+export function pubRouteLengthMatches(route: PublicRouteData, filters: RouteFilters): boolean{
     const meters= route.distanceMeters;
     if (meters == null) {
         return true;
@@ -188,7 +176,7 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
     const hours= track.estimatedDurationSeconds == null ? null: track.estimatedDurationSeconds/3600;
     return computeDifficulty(km,trackAscentMeters(track),hours);
   }
-export function pubRouteDifficulty(route: PublishedRoute, points: RoutePoint[]): RouteDifficulty{
+export function pubRouteDifficulty(route: PublicRouteData, points: RoutePoint[]): RouteDifficulty{
     const km= route.distanceMeters == null ? null: route.distanceMeters/1000;
     const hours= route.estimatedTimeInMinutes== null? null: route.estimatedTimeInMinutes/60;
     return computeDifficulty(km,pubRouteAscentMeters(points),hours);
@@ -232,7 +220,7 @@ function summarize(failed:string[]): FilterResult{
     if (!trackAltitudeMatches(track,filters)) failed.push('Outside the selected elevation');
     return summarize(failed);
  }
-export function evaluatePublicRoute(route: PublishedRoute, points: RoutePoint[], filters: RouteFilters): FilterResult{
+export function evaluatePublicRoute(route: PublicRouteData, points: RoutePoint[], filters: RouteFilters): FilterResult{
     const failed: string[]= [];
     if(!pubRouteRadiusMatch(points,filters)) failed.push('Outside the selected radius');
     if(!pubRouteTimeMatch(route,filters)) failed.push('Outside the selected time');

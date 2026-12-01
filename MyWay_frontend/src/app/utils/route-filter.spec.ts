@@ -7,8 +7,6 @@ import {
   evaluatePublicRoute,
   evaluateTrack,
   matchWaypoint,
-  radiusSliderMax,
-  timeSliderMax,
   type RouteFilters,
 } from './route-filter';
 
@@ -169,20 +167,5 @@ describe('matchWaypoint', () => {
       'Outside the selected elevation',
     ]);
     expect(matchWaypoint(makeWaypoint(NEAR_LAT), filters({ maxAltitude: 2000 })).failed).toEqual([]);
-  });
-});
-
-// ---------- sliders ----------
-
-describe('slider max', () => {
-  it('doubles the radius slider each time the value reaches the end', () => {
-    expect(radiusSliderMax(5)).toBe(50);
-    expect(radiusSliderMax(50)).toBe(100);
-    expect(radiusSliderMax(150)).toBe(200);
-  });
-
-  it('doubles the time slider each time the value reaches the end', () => {
-    expect(timeSliderMax(0.5)).toBe(24);
-    expect(timeSliderMax(24)).toBe(48);
   });
 });

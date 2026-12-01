@@ -1,9 +1,19 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ROUTE_CATEGORY_CONFIG, calculateEstimatedDuration } from '../italy-map/italy-map';
 import { GpxService, GpxTrack, GpxTrackSegment, ParsedGpx, RouteCategory, RouteDifficulty } from '../services/gpx.service';
 import { SidebarService } from '../services/sidebar.service';
+import { RouteFilterService } from '../services/route-filter.service';
+import {  INITIAL_RADIUS_SLIDE_MAX_KM,
+  INITIAL_TIME_SLIDE_MAX_HOUR,
+  DEFAULT_TIME_HOUR,
+  DEFAULT_RADIUS_KM,
+  MAX_ALTITUDE_METERS,
+  MIN_RADIUS_KM,
+  MIN_ROUTE_KM,
+  } from '../utils/route-filter';
+import { SliderWindow, moveWindow, startWindow } from '../utils/slider-window';
 import {
   DEFAULT_TRACK_STYLE,
   MAX_WEIGHT,
@@ -47,6 +57,22 @@ const PRESET_TRACK_COLORS = [
   '#10b981', '#2563eb', '#f97316', '#8b5cf6',
   '#ef4444', '#f59e0b', '#06b6d4', '#334155',
 ];
+/** Position of a value on the slider, from 0 (left) to 1 (right): moves the value label. */
+function sliderRatio(value: number, min: number, max: number): number {
+  return (value - min) / (max - min);
+}
+const ALTITUDE_STEPS = 1000;
+function formatHours(hours: number): string {
+  const totalMinutes = Math.round(hours * 60);
+  const days = Math.floor(totalMinutes / 1440);
+  const h = Math.floor((totalMinutes % 1440) / 60);
+  const min = totalMinutes % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+  if (h > 0) parts.push(`${h}h`);
+  if (min > 0) parts.push(`${min}min`);
+  return parts.join(' ') || '0min';
+}
 
 @Component({
   selector: 'app-sidebar',
@@ -76,6 +102,114 @@ export class Sidebar {
   protected readonly trackStyle = toSignal(this.trackStyleHandler.style$, { requireSync: true });
   protected readonly minWeight = MIN_WEIGHT;
   protected readonly maxWeight = MAX_WEIGHT;
+  protected readonly routeFilter = inject(RouteFilterService);
+  protected readonly filters = this.routeFilter.filters;
+    // "Filters": each slider shows a window of its range, that moves when the user reaches an end
+  protected readonly radiusWindow = signal<SliderWindow>(
+    startWindow(MIN_RADIUS_KM, INITIAL_RADIUS_SLIDE_MAX_KM),
+  );
+  protected readonly radiusRatio = computed(() =>
+    sliderRatio(this.filters().radiusKm, this.radiusWindow().min, this.radiusWindow().max),
+  );
+
+  protected readonly timeWindow = signal<SliderWindow>(
+    startWindow(DEFAULT_TIME_HOUR, INITIAL_TIME_SLIDE_MAX_HOUR),
+  );
+  /** With no time limit the thumb rests on the minimum */
+  protected readonly timeValue = computed(() => this.filters().time ?? this.timeWindow().min);
+  protected readonly timeRatio = computed(() =>
+    sliderRatio(this.timeValue(), this.timeWindow().min, this.timeWindow().max),
+  );
+  protected readonly timeLabel = computed(() => formatHours(this.timeValue()));
+  protected readonly timeMinLabel = computed(() => formatHours(this.timeWindow().min));
+  protected readonly timeMaxLabel = computed(() => formatHours(this.timeWindow().max));
+
+  protected readonly lengthWindow = signal<SliderWindow>(
+    startWindow(MIN_ROUTE_KM, INITIAL_RADIUS_SLIDE_MAX_KM),
+  );
+  protected readonly lengthValue = computed(() => this.filters().totKm ?? this.lengthWindow().min);
+  protected readonly lengthRatio = computed(() =>
+    sliderRatio(this.lengthValue(), this.lengthWindow().min, this.lengthWindow().max),
+  );
+
+  // Altitude: at the maximum the filter is off. The slider is not linear (position squared),
+  // so the low altitudes, where a few hundred meters matter, are easier to set.
+  protected readonly altitudeSteps = ALTITUDE_STEPS;
+  protected readonly altitudePosition = computed(() =>
+    Math.round(Math.sqrt(this.filters().maxAltitude / MAX_ALTITUDE_METERS) * ALTITUDE_STEPS),
+  );
+  protected readonly altitudeRatio = computed(() => this.altitudePosition() / ALTITUDE_STEPS);
+
+  protected onRadiusInput(event: Event): void {
+    this.moveSlider(event, this.radiusWindow, MIN_RADIUS_KM, INITIAL_RADIUS_SLIDE_MAX_KM, (v) =>
+      this.routeFilter.setRadius(v),
+    );
+  }
+
+  protected onTimeInput(event: Event): void {
+    this.moveSlider(event, this.timeWindow, DEFAULT_TIME_HOUR, INITIAL_TIME_SLIDE_MAX_HOUR, (v) =>
+      this.routeFilter.setTime(v),
+    );
+  }
+
+  protected onLengthInput(event: Event): void {
+    this.moveSlider(event, this.lengthWindow, MIN_ROUTE_KM, INITIAL_RADIUS_SLIDE_MAX_KM, (v) =>
+      this.routeFilter.setTotKm(v),
+    );
+  }
+
+  protected onAltitudeInput(event: Event): void {
+    const position = +(event.target as HTMLInputElement).value;
+    const meters = (MAX_ALTITUDE_METERS * (position / ALTITUDE_STEPS) ** 2) / 10;
+    this.routeFilter.setMaxAltitude(Math.round(meters) * 10);
+  }
+
+  protected clearTime(): void {
+    this.routeFilter.setTime(null);
+    this.timeWindow.set(startWindow(DEFAULT_TIME_HOUR, INITIAL_TIME_SLIDE_MAX_HOUR));
+  }
+    protected readonly defaultRadius = DEFAULT_RADIUS_KM;
+    protected clearRadius(): void {
+    this.routeFilter.clearCenter();
+    this.routeFilter.setRadius(DEFAULT_RADIUS_KM);
+    this.radiusWindow.set(startWindow(MIN_RADIUS_KM, INITIAL_RADIUS_SLIDE_MAX_KM));
+  }
+
+  protected clearLength(): void {
+    this.routeFilter.setTotKm(null);
+    this.lengthWindow.set(startWindow(MIN_ROUTE_KM, INITIAL_RADIUS_SLIDE_MAX_KM));
+  }
+
+  protected resetFilters(): void {
+    this.routeFilter.reset();
+    this.radiusWindow.set(startWindow(MIN_RADIUS_KM, INITIAL_RADIUS_SLIDE_MAX_KM));
+    this.timeWindow.set(startWindow(DEFAULT_TIME_HOUR, INITIAL_TIME_SLIDE_MAX_HOUR));
+    this.lengthWindow.set(startWindow(MIN_ROUTE_KM, INITIAL_RADIUS_SLIDE_MAX_KM));
+  }
+
+  /** Applies the value, and if it reached an end moves the window and stops the drag. */
+  private moveSlider(
+    event: Event,
+    win: WritableSignal<SliderWindow>,
+    globalMin: number,
+    span: number,
+    apply: (value: number) => void,
+  ): void {
+    const input = event.target as HTMLInputElement;
+    const value = +input.value;
+    apply(value);
+
+    const moved = moveWindow(win(), value, globalMin, span);
+    if (!moved) return;
+    win.set(moved);
+    // the thumb is now in the middle: disabling the slider for a moment ends the drag
+    input.disabled = true;
+    setTimeout(() => (input.disabled = false), 300);
+  }
+  protected readonly centerButtonLabel= computed (() => {
+    if(this.routeFilter.pickingCenter()) return 'Click on the map...';
+    return this.filters().center? 'Change center': 'Choose center on the map';
+  });
 
   protected readonly summary = computed<RouteSummary | null>(() => {
     const selected = this.sidebar.selectedRoute();
