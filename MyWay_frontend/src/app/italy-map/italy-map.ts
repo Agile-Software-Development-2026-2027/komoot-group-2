@@ -23,7 +23,9 @@ import { TrackStyleHandler } from '../services/track-style-handler.service';
 import { LatLon, PlannedRoute, RoutePlannerService } from '../services/route-planner.service';
 import { SIDEBAR_MAP_OVERLAP_PX, SidebarService } from '../services/sidebar.service';
 import { formatDistance, formatDuration } from '../utils/route-stats';
-import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService } from '../services/route-publishing.service';
+import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
+import { RouteFilterService } from '../services/route-filter.service';
+import { evaluateTrack,evaluatePublicRoute,ALL_DIFFICULTIES,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
 
 L.Marker.prototype.options.icon = L.icon({
   iconUrl: 'leaflet/marker-icon.png',
@@ -243,6 +245,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private readonly location = inject(LocationService);
   private readonly auth = inject(AuthService);
   private readonly placement = inject(WaypointPlacementService);
+  private readonly routeFilter = inject(RouteFilterService);
   protected readonly routePlanner = inject(RoutePlannerService);
   private readonly routePublishing = inject(RoutePublishingService);
 
@@ -273,6 +276,12 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   /** Pins of the nearby routes by route id, so a reported route can be removed */
   private readonly nearbyMarkers = new Map<number, L.Marker>();
   private nearbyRoutesSubscription?: Subscription;
+    /** Nearby public routes, kept to apply the filters to their pins */
+  private nearbyRoutes: NearbyRoute[] = [];
+  /** Points of the public routes already downloaded: the elevation is only in the details */
+  private readonly routePoints = new Map<number, RoutePoint[]>();
+  private readonly requestedRoutePoints = new Set<number>();
+  private readonly waypointMarkers = new Map<GpxWaypoint, { marker: L.Marker; layer: L.FeatureGroup }>();
 
   /** Full line of the public route the user clicked on */
   private publicRouteLayer?: L.FeatureGroup;
@@ -281,6 +290,10 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private gpxLayerGroup?: L.FeatureGroup;
   /** Visible lines of each rendered GPX track (without the invisible click areas) */
   private readonly trackLines = new Map<GpxTrack, L.Polyline[]>();
+  /** Invisible click areas of each track, hidden together with the track by the filters */
+  private readonly trackHitLines = new Map<GpxTrack, L.Polyline[]>();
+  /** Small marker on the center of the radius filter */
+  private centerMarker?: L.CircleMarker;
   private gpxSubscription?: Subscription;
   private styleSubscription?: Subscription;
   /** Public waypoints loaded from the backend (kept apart so loading a GPX file does not clear them) */
@@ -326,6 +339,13 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       this.closeWaypointDetails();
       this.publicRouteLayer?.clearLayers();
       this.sidebar.clearPublicRoute();
+
+      // Picking the center of the radius filter: the sidebar stays open
+      if (this.routeFilter.pickingCenter()) {
+        this.routeFilter.setCenter({ lat: e.latlng.lat, lon: e.latlng.lng });
+        this.routeFilter.pickingCenter.set(false);
+        return;
+      }
       if (!this.planningMode()) {
         this.sidebar.close();
       }
@@ -377,6 +397,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       },
       { injector: this.injector },
     );
+    // The radar button looks active while the filters are shown in the sidebar
     effect(
       () => {
         const active = this.sidebar.isOpen() && this.sidebar.mode() === 'filters';
@@ -385,7 +406,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       { injector: this.injector },
     );
 
-      // A public route was reported from the sidebar: remove its pin and its line
+    // A public route was reported from the sidebar: remove its pin and its line
     effect(
       () => {
         const reportedId = this.sidebar.reportedRouteId();
@@ -395,6 +416,18 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       },
       { injector: this.injector },
     );
+
+    // Whenever a filter changes: redraw the center of the radius and apply the filters to the tracks
+    effect(
+      () => {
+        const filters = this.routeFilter.filters();
+        this.renderFilterCenter(filters.center);
+        this.applyFilters(filters);
+        this.applyWaypointFilters(filters);
+        this.applyNearbyRouteFilters(filters);
+      },
+      { injector: this.injector },
+      );
 
     // A public route was selected from the sidebar search list: draw it and zoom smoothly to it
     effect(
@@ -490,7 +523,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       this.openWaypointDetails(wp);
     });
     marker.addTo(this.newWaypointLayer);
-
+    this.waypointMarkers.set(wp, { marker, layer: this.newWaypointLayer });
     this.activeMarker = marker;
     this.activeWaypoint = wp;
     this.isNewWaypoint.set(true);
@@ -529,6 +562,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
     this.activeMarker?.remove();
     const target = this.activeWaypoint ?? wp;
+    this.waypointMarkers.delete(target);
     const waypoints = this.gpxService.getCurrentGpx()?.waypoints;
     const index = waypoints ? waypoints.indexOf(target) : -1;
     if (waypoints && index >= 0) waypoints.splice(index, 1);
@@ -585,7 +619,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     } else {
       this.gpxLayerGroup.clearLayers();
     }
+    this.forgetWaypoints(this.gpxLayerGroup);
     this.trackLines.clear();
+    this.trackHitLines.clear();
 
     // 1. Draw tracks and routes
     for (const track of data.tracks) {
@@ -600,6 +636,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
       const lines: L.Polyline[] = [];
       this.trackLines.set(track, lines);
+      const hitLines: L.Polyline[] = [];
+      this.trackHitLines.set(track, hitLines);
       for (const seg of track.segments) {
         if (seg.points.length > 0) {
           const polyline = L.polyline(seg.points, {
@@ -624,6 +662,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
           polyline.addTo(this.gpxLayerGroup);
           hitPolyline.addTo(this.gpxLayerGroup);
+          hitLines.push(hitPolyline);
           lines.push(polyline);
         }
       }
@@ -639,6 +678,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         this.openWaypointDetails(wp);
       });
       marker.addTo(this.gpxLayerGroup);
+      this.waypointMarkers.set(wp, { marker, layer: this.gpxLayerGroup });
     }
 
     // 3. Auto-zoom
@@ -655,6 +695,56 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         maxZoom: 16,
       });
     }
+
+    // 4. The tracks just drawn follow the active filters
+    this.applyFilters(this.routeFilter.filters());
+  }
+
+  /**
+   * Shows, dashes or hides each track according to the active filters:
+   * 1 or 2 filters not respected -> dashed line with a message, 3 or more -> hidden.
+   */
+  private applyFilters(filters: RouteFilters): void {
+    if (!this.gpxLayerGroup) return;
+
+    for (const [track, lines] of this.trackLines) {
+      const result = evaluateTrack(track, filters);
+      const hitLines = this.trackHitLines.get(track) ?? [];
+
+      for (const layer of [...lines, ...hitLines]) {
+        if (result.visibility === 'hidden') {
+          this.gpxLayerGroup.removeLayer(layer);
+        } else {
+          this.gpxLayerGroup.addLayer(layer);
+        }
+      }
+
+      lines.forEach((line) => line.setStyle({ dashArray: result.visibility === 'near' ? '8 8' : '' }));
+      // The click area is on top of the line, so the message goes there
+      for (const hit of hitLines) {
+        if (result.visibility === 'near') {
+          hit.bindTooltip(result.failed.join(', '), { sticky: true });
+        } else {
+          hit.unbindTooltip();
+        }
+      }
+    }
+  }
+
+  /** Small marker on the center of the radius filter */
+  private renderFilterCenter(center: LatLon | null): void {
+    if (!this.map) return;
+
+    this.centerMarker?.remove();
+    this.centerMarker = center
+      ? L.circleMarker([center.lat, center.lon], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#2563eb',
+          fillOpacity: 1,
+        }).addTo(this.map)
+      : undefined;
   }
 
   /**
@@ -677,11 +767,18 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         this.gpxService.showNotification({ type: 'error', message: 'Could not load the nearby waypoints.' }),
     });
   }
+  /** Forgets the markers of a layer that has just been cleared. */
+  private forgetWaypoints(layer: L.FeatureGroup): void {
+    for (const [wp, entry] of this.waypointMarkers) {
+      if (entry.layer === layer) this.waypointMarkers.delete(wp);
+    }
+  }
 
   /** Draws the (orange) public waypoints coming from the backend. */
   public renderPublicWaypoints(waypoints: GpxWaypoint[]): void {
     if (!this.publicWaypointLayer) return;
     this.publicWaypointLayer.clearLayers();
+    this.forgetWaypoints(this.publicWaypointLayer);
     for (const wp of waypoints) {
       const marker = L.marker([wp.lat, wp.lon], { icon: createWaypointIcon(wp) });
       marker.on('click', (e) => {
@@ -691,6 +788,25 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         this.openWaypointDetails(wp);
       });
       marker.addTo(this.publicWaypointLayer);
+      this.waypointMarkers.set(wp, {marker, layer: this.publicWaypointLayer});
+    }
+    this.applyWaypointFilters(this.routeFilter.filters());
+  }
+    /** Hides the waypoints that miss 3 or more filters, fades (with a message) those that miss 1 or 2. */
+  private applyWaypointFilters(filters: RouteFilters): void {
+    for (const [wp, {marker, layer}] of this.waypointMarkers) {
+      const result = matchWaypoint(wp, filters);
+      if (result.visibility === 'hidden') {
+        layer.removeLayer(marker);
+        continue;
+      }
+      layer.addLayer(marker);
+      marker.setOpacity(result.visibility === 'near' ? 0.4 : 1);
+      if (result.visibility === 'near') {
+        marker.bindTooltip(result.failed.join(', '), { direction: 'top', offset: [0, -14] });
+      } else {
+        marker.unbindTooltip();
+      }
     }
   }
 
@@ -710,6 +826,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     /** Draws one start pin for each nearby public route, colored by its category. */
   public renderNearbyRoutes(routes: NearbyRoute[]): void {
     if (!this.nearbyRouteLayer) return;
+    this.nearbyRoutes = routes;
     this.nearbyRouteLayer.clearLayers();
     this.nearbyMarkers.clear();
     for (const route of routes) {
@@ -727,6 +844,48 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       marker.addTo(this.nearbyRouteLayer);
       this.nearbyMarkers.set(route.id, marker);
     }
+    this.applyNearbyRouteFilters(this.routeFilter.filters());
+  }
+  /** Same rules as the tracks: 1-2 filters missed -> faded pin with a message, 3 or more -> hidden. */
+  private applyNearbyRouteFilters(filters: RouteFilters): void {
+    if (!this.nearbyRouteLayer) return;
+    // Elevation (altitude, ascent for the difficulty) is only in the route details
+    const needsDetails =
+      isAltitudeFilterActive(filters) || filters.difficulties.length < ALL_DIFFICULTIES.length;
+
+    for (const route of this.nearbyRoutes) {
+      const marker = this.nearbyMarkers.get(route.id);
+      if (!marker) continue; // e.g. reported and removed
+
+      if (needsDetails) this.loadRoutePoints(route.id);
+      const points: RoutePoint[] = this.routePoints.get(route.id) ?? [
+        { latitude: route.startLatitude, longitude: route.startLongitude, elevation: null, name: null },
+      ];
+      const result = evaluatePublicRoute(route, points, filters);
+
+      if (result.visibility === 'hidden') {
+        this.nearbyRouteLayer.removeLayer(marker);
+        continue;
+      }
+      this.nearbyRouteLayer.addLayer(marker);
+      marker.setOpacity(result.visibility === 'near' ? 0.4 : 1);
+      marker.bindTooltip(
+        result.visibility === 'near' ? `${route.name}: ${result.failed.join(', ')}` : route.name,
+      );
+    }
+  }
+
+  /** Downloads the points of a public route once, then applies the filters again. */
+  private loadRoutePoints(routeId: number): void {
+    if (this.routePoints.has(routeId) || this.requestedRoutePoints.has(routeId)) return;
+    this.requestedRoutePoints.add(routeId);
+    this.routePublishing.getPublicRouteById(routeId).subscribe({
+      next: (details) => {
+        this.routePoints.set(routeId, details.points);
+        this.applyNearbyRouteFilters(this.routeFilter.filters());
+      },
+      error: () => this.requestedRoutePoints.delete(routeId), // tried again at the next filter change
+    });
   }
 
     /** Loads the full route of a clicked pin, draws it and shows its details in the sidebar. */
@@ -752,7 +911,14 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     const category = details.route.category.toLowerCase() as RouteCategory;
     const color = ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981';
 
-    L.polyline(latLngs, { color, weight: 5, opacity: 0.9, lineJoin: 'round' }).addTo(this.publicRouteLayer);
+    const result = evaluatePublicRoute(details.route, details.points, this.routeFilter.filters());
+    L.polyline(latLngs, {
+      color,
+      weight: 5,
+      opacity: 0.9,
+      lineJoin: 'round',
+      dashArray: result.visibility === 'near' ? '8 8' : undefined,
+    }).addTo(this.publicRouteLayer);    
     if (!this.nearbyMarkers.has(details.route.id)) {
       L.marker(latLngs[0], { icon: createRouteStartIcon(color), title: details.route.name })
         .bindTooltip(details.route.name)
@@ -843,6 +1009,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   public cancelEdit(): void {
     if (this.isNewWaypoint()) {
       if (this.activeMarker) this.newWaypointLayer?.removeLayer(this.activeMarker);
+      if (this.activeWaypoint) this.waypointMarkers.delete(this.activeWaypoint);
       this.activeMarker = undefined;
       this.activeWaypoint = undefined;
       this.isNewWaypoint.set(false);
@@ -1011,7 +1178,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     );
   }
 
-  /** Pen and Map Style icons */
+  /** Pen, Radar and Map Style icons */
   private addToolsControl(): void {
     const tools = new L.Control({ position: 'topleft' });
 
@@ -1027,7 +1194,6 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       this.filterButton = this.createToolButton(bar, RADAR_ICON, 'Filter routes and waypoints', () =>{
         this.sidebar.showFilters();
       }) ;
-
       // Map Style icon
       this.createToolButton(bar, LAYERS_ICON, 'Map style', () => {
         this.toggleStylePanel();
