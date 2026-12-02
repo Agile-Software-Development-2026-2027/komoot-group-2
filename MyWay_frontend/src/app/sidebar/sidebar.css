@@ -666,3 +666,129 @@
   font-size: 13px;
   color: #b91c1c;
 }
+/*Filters*/
+.difficulty-filter-row {
+  display: flex;
+  gap: 8px;
+}
+.difficulty-filter-btn {
+  flex: 1;
+  padding: 7px 4px;
+  border: 1px solid #000000;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #000000;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: capitalize;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.difficulty-filter-btn.on[data-difficulty='easy']         { background: #2cfa74; }
+.difficulty-filter-btn.on[data-difficulty='intermediate'] { background: #e9c534; }
+.difficulty-filter-btn.on[data-difficulty='hard']         { background: #ea3434; }
+.filter-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 10px;
+}
+
+.filter-limit {
+  font-size: 0.75rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.filter-track {
+  --thumb: 16px;
+  position: relative;
+  flex: 1;
+}
+
+/* the value follows the slider thumb */
+.filter-value {
+  position: absolute;
+  bottom: 100%;
+  left: calc(var(--thumb) / 2 + var(--ratio) * (100% - var(--thumb)));
+  transform: translateX(-50%);
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #000000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* thin line with a black round thumb */
+.filter-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.filter-input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #000000;
+  border-radius: 1px;
+}
+
+.filter-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -7px;
+  border: none;
+  border-radius: 50%;
+  background: #000000;
+}
+
+.filter-input::-moz-range-track {
+  height: 2px;
+  background: #000000;
+  border-radius: 1px;
+}
+
+.filter-input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: #000000;
+}
+
+.filter-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #64748b;
+  font-size: 12px;
+  cursor: pointer;
+}
+.filter-link:hover {
+  color: #000000;
+}
+
+/* limit not set yet: the thumb rests on the minimum */
+.filter-value.inactive {
+  color: #94a3b8;
+  font-weight: 500;
+}
+.filter-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.btn-primary.btn-small {
+  width: auto;
+  margin-top: 0;
+  padding: 8px 16px;
+  font-size: 13px;
+}
