@@ -49,6 +49,14 @@ const LAYERS_ICON = `
   <path d="m2 12 10 5 10-5" />
   <path d="m2 17 10 5 10-5" />
 </svg>`;
+const RADAR_ICON = `
+<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="9" />
+  <circle cx="12" cy="12" r="4.5" />
+  <path d="M12 12 18.4 5.6" />
+  <circle cx="12" cy="12" r="0.8" fill="currentColor" />
+</svg>`;
 
 const START_ICON = L.divIcon({
   className: 'route-marker route-marker-start',
@@ -256,6 +264,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private styleItems: { id: string; el: HTMLElement }[] = [];
   private stylePanel?: HTMLElement;
   private planButton?: HTMLAnchorElement;
+  private filterButton?: HTMLAnchorElement;
   private plannedRouteGroup?: L.FeatureGroup; // start/end markers and planned route
   private routeLayer?: L.Polyline; // planned route line
   private routeSubscription?: Subscription;
@@ -368,6 +377,13 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       },
       { injector: this.injector },
     );
+    effect(
+      () => {
+        const active = this.sidebar.isOpen() && this.sidebar.mode() === 'filters';
+        this.filterButton?.classList.toggle('active', active);
+      },
+      { injector: this.injector },
+    );
 
       // A public route was reported from the sidebar: remove its pin and its line
     effect(
@@ -375,6 +391,17 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         const reportedId = this.sidebar.reportedRouteId();
         if (reportedId !== null) {
           untracked(() => this.removeReportedRoute(reportedId));
+        }
+      },
+      { injector: this.injector },
+    );
+
+    // A public route was selected from the sidebar search list: draw it and zoom smoothly to it
+    effect(
+      () => {
+        const request = this.sidebar.focusedPublicRoute();
+        if (request) {
+          untracked(() => this.drawPublicRoute(request.details, true));
         }
       },
       { injector: this.injector },
@@ -715,8 +742,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Draws the whole line of a public route (and an end marker), replacing the previous one. */
-  private drawPublicRoute(details: RouteDetails): void {
+  /** Draws the whole line of a public route (and start/end markers), replacing the previous one. */
+  private drawPublicRoute(details: RouteDetails, animate = false): void {
     if (!this.map || !this.publicRouteLayer) return;
     this.publicRouteLayer.clearLayers();
     if (details.points.length === 0) return;
@@ -726,16 +753,32 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     const color = ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981';
 
     L.polyline(latLngs, { color, weight: 5, opacity: 0.9, lineJoin: 'round' }).addTo(this.publicRouteLayer);
+    if (!this.nearbyMarkers.has(details.route.id)) {
+      L.marker(latLngs[0], { icon: createRouteStartIcon(color), title: details.route.name })
+        .bindTooltip(details.route.name)
+        .addTo(this.publicRouteLayer);
+    }
     L.marker(latLngs[latLngs.length - 1], { icon: END_ICON, title: 'End' }).addTo(this.publicRouteLayer);
+
+    const bounds = L.latLngBounds(latLngs);
+    if (!this.italyBounds.contains(bounds)) {
+      this.map.setMaxBounds(undefined);
+    }
 
     // Keep the line out from under the sidebar, which opens on the right
     const padding = 40;
     const rightPadding = Math.min(SIDEBAR_MAP_OVERLAP_PX, this.map.getSize().x / 2);
-    this.map.fitBounds(L.latLngBounds(latLngs), {
+    const fitOptions: L.FitBoundsOptions = {
       paddingTopLeft: [padding, padding],
       paddingBottomRight: [rightPadding, padding],
       maxZoom: 16,
-    });
+    };
+
+    if (animate) {
+      this.map.flyToBounds(bounds, { ...fitOptions, duration: 1.0 });
+    } else {
+      this.map.fitBounds(bounds, fitOptions);
+    }
   }
 
   /** Removes the pin and the line of a route that has just been reported. */
@@ -980,6 +1023,10 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       this.planButton = this.createToolButton(bar, PEN_ICON, 'Plan a route', () => {
         this.togglePlanningMode();
       });
+      // Radar icon: filter routes and waypoints
+      this.filterButton = this.createToolButton(bar, RADAR_ICON, 'Filter routes and waypoints', () =>{
+        this.sidebar.showFilters();
+      }) ;
 
       // Map Style icon
       this.createToolButton(bar, LAYERS_ICON, 'Map style', () => {
