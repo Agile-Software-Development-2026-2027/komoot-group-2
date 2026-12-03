@@ -155,4 +155,24 @@ describe('ExplorePage (SCRUM-79)', () => {
     expect(component['selectedDifficulty']()).toBe('ALL');
     expect(component['hasActiveFilters']()).toBe(false);
   });
+
+  it('should render filtered and sorted route cards in the DOM', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    // Default sort is nearby: City Walk (5km), Mountain Climb (25km), Valley Ride (50km)
+    let names = Array.from(host.querySelectorAll('.route-card-name')).map((el) => el.textContent?.trim());
+    expect(names).toEqual(['City Walk', 'Mountain Climb', 'Valley Ride']);
+
+    // Sort by elevation descending: Mountain Climb (850), Valley Ride (300), City Walk (30)
+    component['sortBy'].set('elevation-desc');
+    fixture.detectChanges();
+    names = Array.from(host.querySelectorAll('.route-card-name')).map((el) => el.textContent?.trim());
+    expect(names).toEqual(['Mountain Climb', 'Valley Ride', 'City Walk']);
+
+    // Filter by category: only HIKING -> Mountain Climb
+    component['selectedCategory'].set('HIKING');
+    fixture.detectChanges();
+    names = Array.from(host.querySelectorAll('.route-card-name')).map((el) => el.textContent?.trim());
+    expect(names).toEqual(['Mountain Climb']);
+  });
 });
