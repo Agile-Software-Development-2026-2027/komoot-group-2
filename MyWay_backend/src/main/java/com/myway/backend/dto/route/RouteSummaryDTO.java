@@ -21,4 +21,5 @@ public class RouteSummaryDTO {
     private String pictureUrl;
     private boolean publicRoute;
     private boolean reported;
+    private Double elevationGain;
 }

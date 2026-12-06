@@ -31,6 +31,8 @@ export interface PublishedRoute {
   pictureUrl: string | null;
   publicRoute: boolean;
   reported: boolean;
+  elevationGain?: number | null;
+  distanceFromUserKm?: number | null;
 }
 
 /** A public route near the user: light data for the map, without the track points. */
@@ -46,6 +48,7 @@ export interface NearbyRoute {
   startLatitude: number;
   startLongitude: number;
   distanceFromUserKm: number;
+  elevationGain?: number | null;
 }
 
 /** A point of a route, as returned by the backend. */
