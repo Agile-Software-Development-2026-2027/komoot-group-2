@@ -197,6 +197,19 @@ class RouteServiceTest {
         assertFalse(results.getFirst().isReported());
     }
 
+    @Test
+    void publishWithoutExplicitDifficulty_computesDifficultyFromCategory() {
+        RouteSummaryDTO cycling = routeService.publish(
+                EMAIL, "Coastal Ride", RouteCategory.CYCLING, null, true,
+                16_000.0, 65, gpx(VALID_GPX), null);
+        RouteSummaryDTO walking = routeService.publish(
+                EMAIL, "Long Walk", RouteCategory.WALKING, null, true,
+                16_000.0, 210, gpx(VALID_GPX), null);
+
+        assertEquals("EASY", cycling.getDifficulty());
+        assertEquals("HARD", walking.getDifficulty());
+    }
+
     private MockMultipartFile gpx(String content) {
         return new MockMultipartFile("gpxFile", "route.gpx", "application/gpx+xml",
                 content.getBytes(StandardCharsets.UTF_8));

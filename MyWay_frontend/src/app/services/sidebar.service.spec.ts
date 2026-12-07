@@ -93,14 +93,27 @@ describe('SidebarService', () => {
 
     expect(service.isOpen()).toBe(true);
     expect(service.selectedRoute()).toEqual({ kind: 'planned', route: PLANNED_ROUTE });
+    expect(service.plannedDetails().difficulty).toBe('easy'); // 4.1 km hiking before elevation
     expectElevationRequest().flush({ elevation: [20, 35] });
     expect(service.elevation().status).toBe('ready');
+    expect(service.plannedDetails().difficulty).toBe('easy');
 
     routePlanner.clear();
     TestBed.tick();
 
     expect(service.selectedRoute()).toBeNull();
     expect(service.elevation()).toEqual({ status: 'idle' });
+  });
+
+  it('should upgrade planned route difficulty when elevation ascent exceeds the category threshold', () => {
+    const routePlanner = TestBed.inject(RoutePlannerService);
+
+    routePlanner.route.set(PLANNED_ROUTE);
+    TestBed.tick();
+    expect(service.plannedDetails().difficulty).toBe('easy');
+
+    expectElevationRequest().flush({ elevation: [100, 900] }); // 800 m ascent -> hard for hiking
+    expect(service.plannedDetails().difficulty).toBe('hard');
   });
 
   it('should drop the selected GPX track when another file is loaded', async () => {

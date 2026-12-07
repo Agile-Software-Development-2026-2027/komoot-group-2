@@ -59,6 +59,9 @@
         <span class="difficulty-badge diff-{{ route.difficulty }}">Difficulty: {{ route.difficulty }}</span>
         }
       </div>
+      @if (difficultyContext(); as context) {
+      <p class="difficulty-context">{{ context }}</p>
+      }
       }
 
       <dl class="stats-grid">
@@ -350,6 +353,12 @@
           </button>
           }
         </div>
+        <p class="difficulty-guide">{{ editCategoryDifficultyGuide() }}</p>
+        @if (editRecommendedDifficulty(); as recommended) {
+        <p class="difficulty-recommended">
+          Suggested for {{ editTrackCategory() }}: <strong>{{ recommended }}</strong>
+        </p>
+        }
       </div>
 
 

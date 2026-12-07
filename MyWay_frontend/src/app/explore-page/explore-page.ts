@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { API_BASE_URL } from '../config/api.config';
 import { NearbyRoute, PublishedRoute, RoutePublishingService } from '../services/route-publishing.service';
+import { normalizeRouteDifficulty } from '../utils/route-difficulty';
 import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -182,5 +183,9 @@ export class ExplorePage {
   protected formatDistanceFromUser(km: number | null | undefined): string | null {
     if (km == null) return null;
     return `${km.toFixed(1)} km away`;
+  }
+
+  protected formatDifficulty(difficulty: string): string {
+    return normalizeRouteDifficulty(difficulty);
   }
 }

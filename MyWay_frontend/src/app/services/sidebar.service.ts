@@ -2,6 +2,7 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { ElevationStats, computeElevationStats } from '../utils/route-stats';
+import { calculateRouteDifficulty } from '../utils/route-difficulty';
 import { ElevationService } from './elevation.service';
 import { GpxService, GpxTrack, GpxWaypoint, RouteCategory, RouteDifficulty } from './gpx.service';
 import { LatLon, PlannedRoute, RoutePlannerService } from './route-planner.service';
@@ -78,6 +79,9 @@ export class SidebarService {
   private elevationRequest?: Subscription;
   /** Elevation already looked up per track/route, so selecting it again does not call the API again */
   private readonly elevationCache = new WeakMap<ElevationCacheKey, ElevationStats>();
+  /** Tracks which planned route was last initialized and whether the user manually set its difficulty */
+  private lastPlannedRoute: PlannedRoute | null = null;
+  private plannedDifficultyOverridden = false;
 
   constructor() {
     // Show the stats of a newly created route, and drop them once that route is cleared
@@ -130,6 +134,15 @@ export class SidebarService {
 
   /** Opens the sidebar on the stats of a route created with the route planner */
   showPlannedRoute(route: PlannedRoute): void {
+    if (route !== this.lastPlannedRoute) {
+      this.lastPlannedRoute = route;
+      this.plannedDifficultyOverridden = false;
+      const current = this.plannedDetails();
+      this.plannedDetails.set({
+        ...current,
+        difficulty: calculateRouteDifficulty(route.distanceMeters, current.category),
+      });
+    }
     this.select({ kind: 'planned', route });
     this.loadElevation(route, route.points);
   }
@@ -184,6 +197,7 @@ export class SidebarService {
   }
 
   updatePlannedDetails(details: PlannedRouteDetails): void {
+    this.plannedDifficultyOverridden = true;
     this.plannedDetails.set({ ...details });
     this.plannedStyleUpdate.set({ color: details.color, weight: details.weight });
   }
@@ -193,6 +207,8 @@ export class SidebarService {
     this.selectedRoute.set(null);
     this.focusedPublicRoute.set(null);
     this.elevation.set({ status: 'idle' });
+    this.lastPlannedRoute = null;
+    this.plannedDifficultyOverridden = false;
     this.plannedDetails.set({ ...DEFAULT_PLANNED_DETAILS });
     this.plannedStyleUpdate.set(null);
   }
@@ -215,6 +231,7 @@ export class SidebarService {
     const cached = this.elevationCache.get(key);
     if (cached) {
       this.elevation.set({ status: 'ready', stats: cached, source: 'open-meteo' });
+      this.updatePlannedDifficultyWithAscent(key, cached.ascentMeters);
       return;
     }
     if (path.length === 0) {
@@ -232,9 +249,21 @@ export class SidebarService {
         }
         this.elevationCache.set(key, stats);
         this.elevation.set({ status: 'ready', stats, source: 'open-meteo' });
+        this.updatePlannedDifficultyWithAscent(key, stats.ascentMeters);
       },
       error: () => this.elevation.set({ status: 'unavailable' }),
     });
+  }
+
+  private updatePlannedDifficultyWithAscent(key: ElevationCacheKey, ascentMeters: number): void {
+    const selected = this.selectedRoute();
+    if (selected?.kind === 'planned' && selected.route === key && !this.plannedDifficultyOverridden) {
+      const current = this.plannedDetails();
+      const computed = calculateRouteDifficulty(selected.route.distanceMeters, current.category, ascentMeters);
+      if (computed !== current.difficulty) {
+        this.plannedDetails.set({ ...current, difficulty: computed });
+      }
+    }
   }
 
 }
