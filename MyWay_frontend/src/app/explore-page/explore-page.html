@@ -21,7 +21,7 @@
             <p class="route-card-publisher">by {{ route.publisherUsername }}</p>
             <div class="route-card-badges">
               <span class="badge">{{ route.category }}</span>
-              <span class="badge">{{ route.difficulty }}</span>
+              <span class="badge">{{ formatDifficulty(route.difficulty) }}</span>
             </div>
             <p class="route-card-stats">
               {{ formatDistance(route.distanceMeters) }} ·

@@ -39,7 +39,7 @@ public class RouteController {
     public ResponseEntity<RouteSummaryDTO> publish(
             @RequestParam("name") String name,
             @RequestParam("category") RouteCategory category,
-            @RequestParam("difficulty") Difficulty difficulty,
+            @RequestParam(value = "difficulty", required = false) Difficulty difficulty,
             @RequestParam("isPublic") boolean isPublic,
             @RequestParam(value = "distanceMeters", required = false) Double distanceMeters,
             @RequestParam(value = "estimatedTimeInMinutes", required = false) Integer estimatedTimeInMinutes,

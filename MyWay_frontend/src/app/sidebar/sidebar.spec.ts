@@ -167,6 +167,47 @@ describe('Sidebar', () => {
     expect(swatch.style.backgroundColor).toBe('rgb(18, 52, 86)');
   });
 
+  it('should display difficulty related to category and recalculate difficulty when category changes', async () => {
+    const track: GpxTrack = {
+      name: 'Flat 12 km loop',
+      category: 'hiking',
+      difficulty: 'intermediate',
+      color: '#10b981',
+      distanceMeters: 12_000,
+      estimatedDurationSeconds: 10_800,
+      segments: [{ points: [[45.9, 7.8], [45.95, 7.85]], elevations: [100, 120] }],
+    };
+    sidebar.showTrack(track, []);
+    await fixture.whenStable();
+
+    expect(host.querySelector('.difficulty-context')?.textContent).toContain('Intermediate for Hiking');
+
+    // Open Customize Route modal
+    host.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    await fixture.whenStable();
+
+    const chips = Array.from(host.querySelectorAll<HTMLButtonElement>('.edit-modal-card .category-select-chip'));
+    const findChip = (label: string) => chips.find((c) => c.textContent?.trim() === label)!;
+
+    // Switching to cycling makes 12 km flat "easy"
+    findChip('cycling').click();
+    await fixture.whenStable();
+    expect(findChip('easy').classList).toContain('selected');
+    expect(host.querySelector('.difficulty-guide')?.textContent).toContain('Cycling scale');
+
+    // Switching to walking makes 12 km flat "hard"
+    findChip('walking').click();
+    await fixture.whenStable();
+    expect(findChip('hard').classList).toContain('selected');
+
+    host.querySelector<HTMLButtonElement>('.btn-modal-save')!.click();
+    await fixture.whenStable();
+
+    expect(track.category).toBe('walking');
+    expect(track.difficulty).toBe('hard');
+    expect(host.querySelector('.difficulty-context')?.textContent).toContain('Hard for Walking');
+  });
+
   describe('route search', () => {
     afterEach(() => vi.useRealTimers());
 

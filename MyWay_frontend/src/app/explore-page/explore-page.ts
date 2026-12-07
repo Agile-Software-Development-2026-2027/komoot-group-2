@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { API_BASE_URL } from '../config/api.config';
 import { PublishedRoute, RoutePublishingService } from '../services/route-publishing.service';
+import { normalizeRouteDifficulty } from '../utils/route-difficulty';
 import { RouterLink } from '@angular/router';
 
 @Component({
@@ -44,5 +45,9 @@ export class ExplorePage {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
     return h > 0 ? `${h} h ${m} min` : `${m} min`;
+  }
+
+  protected formatDifficulty(difficulty: string): string {
+    return normalizeRouteDifficulty(difficulty);
   }
 }

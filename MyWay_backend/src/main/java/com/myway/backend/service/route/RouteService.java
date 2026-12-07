@@ -70,20 +70,22 @@ public class RouteService {
             List<PointDTO> points = gpxReader.readPoints(gpxPath);
             Double startLatitude = points.isEmpty() ? null : points.getFirst().getLatitude();
             Double startLongitude = points.isEmpty() ? null : points.getFirst().getLongitude();
+            Difficulty effectiveDifficulty = difficulty != null
+                    ? difficulty
+                    : RouteDifficultyCalculator.calculate(category, distanceMeters, points);
 
             Route route = Route.builder()
                     .name(name.trim())
                     .gpxPath(gpxPath)
                     .picturePath(picturePath)
                     .category(category)
-                    .difficulty(difficulty)
+                    .difficulty(effectiveDifficulty)
                     .publisher(publisher)
                     .isPublic(isPublic)
                     .lengthInMeters(distanceMeters)
                     .estimatedTimeInMinutes(estimatedTimeInMinutes)
                     .startLatitude(startLatitude)
                     .startLongitude(startLongitude)
-                    .lengthInMeters(distanceMeters)
                     .build();
 
             Route saved = routeRepository.save(route);
