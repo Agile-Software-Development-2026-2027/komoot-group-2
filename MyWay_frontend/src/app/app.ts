@@ -6,6 +6,7 @@ import { MenuBar } from './menu-bar/menu-bar';
 import { ItalyMap } from './italy-map/italy-map';
 import { Sidebar } from './sidebar/sidebar';
 import { GpxService } from './services/gpx.service';
+import { ThemeService } from './services/theme.service';
 
 @Component({
   selector: 'app-root',
@@ -18,6 +19,7 @@ export class App {
 
   public readonly gpxService = inject(GpxService);
   private readonly router = inject(Router);
+  private readonly themeService = inject(ThemeService);
 
   public readonly isDragging = signal(false);
   /** True while the map page ('/') is shown */
