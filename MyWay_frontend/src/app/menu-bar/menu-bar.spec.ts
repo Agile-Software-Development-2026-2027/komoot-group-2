@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { MenuBar } from './menu-bar';
 import { GpxExportService } from '../services/gpx-export.service';
 import { AuthService } from '../services/auth.service';
+import { ThemeService, DEFAULT_THEME_ID } from '../services/theme.service';
 import { AUTH_ENDPOINTS } from '../config/api.config';
 
 /** The File menu has more items ("Add", "Export GPX", ...): find one by its label. */
@@ -250,6 +251,74 @@ describe('MenuBar', () => {
       await fixture.whenStable();
 
       expect(host.querySelector('#login-title')).toBeTruthy();
+    });
+  });
+
+  describe('appearance theme selector', () => {
+    let themeService: ThemeService;
+    let host: HTMLElement;
+
+    beforeEach(() => {
+      localStorage.clear();
+      themeService = TestBed.inject(ThemeService);
+      themeService.reset();
+      host = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      themeService.reset();
+      localStorage.clear();
+    });
+
+    it('opens the appearance popover and lists the interface color palette', () => {
+      expect(host.querySelector('.theme-popup')).toBeNull();
+
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.theme-popup')).toBeTruthy();
+      expect(host.querySelectorAll('.theme-option').length).toBe(themeService.themes.length);
+    });
+
+    it('applies a chosen interface color and resets back to default', () => {
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+
+      const forestBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('.theme-option')).find((btn) =>
+        btn.textContent?.includes('Forest'),
+      )!;
+      forestBtn.click();
+      fixture.detectChanges();
+
+      expect(themeService.activeTheme().id).toBe('forest');
+      expect(forestBtn.getAttribute('aria-pressed')).toBe('true');
+
+      const resetBtn = host.querySelector<HTMLButtonElement>('.theme-reset-btn')!;
+      expect(resetBtn.disabled).toBe(false);
+      resetBtn.click();
+      fixture.detectChanges();
+
+      expect(themeService.activeTheme().id).toBe(DEFAULT_THEME_ID);
+      expect(resetBtn.disabled).toBe(true);
+    });
+
+    it('closes the appearance popover on Escape and when opening another menu', () => {
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+      expect(host.querySelector('.theme-popup')).toBeTruthy();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(host.querySelector('.theme-popup')).toBeNull();
+
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+      host.querySelector<HTMLButtonElement>('.user-btn')!.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.theme-popup')).toBeNull();
+      expect(host.querySelector('.login-popup')).toBeTruthy();
     });
   });
 });
