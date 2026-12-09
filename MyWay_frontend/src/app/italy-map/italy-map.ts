@@ -649,6 +649,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
           track.distanceMeters,
           track.category,
           elevationStats?.ascentMeters,
+          track.estimatedDurationSeconds,
         );
       }
 

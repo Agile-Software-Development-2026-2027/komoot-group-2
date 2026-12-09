@@ -3,6 +3,7 @@ import {
   calculateRouteDifficulty,
   categoryDifficultyGuide,
   describeDifficultyForCategory,
+  normalizeRouteCategory,
   normalizeRouteDifficulty,
 } from './route-difficulty';
 
@@ -41,13 +42,31 @@ describe('route-difficulty', () => {
     expect(calculateRouteDifficulty(4_000, 'cycling', 950)).toBe('hard');
   });
 
-  it('should normalize backend difficulty values and build readable descriptions', () => {
+  it('should upgrade difficulty when duration exceeds the category threshold', () => {
+    // 3 km flat taking 2.5 h (9000 s): intermediate for hiking (> 2 h), hard for running (> 2 h)
+    expect(calculateRouteDifficulty(3_000, 'hiking', 20, 2.5 * 3600)).toBe('intermediate');
+    expect(calculateRouteDifficulty(3_000, 'running', 20, 2.5 * 3600)).toBe('hard');
+    expect(calculateRouteDifficulty(3_000, 'cycling', 20, 2.5 * 3600)).toBe('intermediate');
+
+    // 4.5 h (16200 s): hard for hiking and cycling (> 4 h)
+    expect(calculateRouteDifficulty(3_000, 'hiking', 20, 4.5 * 3600)).toBe('hard');
+    expect(calculateRouteDifficulty(3_000, 'cycling', 20, 4.5 * 3600)).toBe('hard');
+
+    // 1.5 h (5400 s): intermediate for walking (> 1 h), easy for hiking (<= 2 h)
+    expect(calculateRouteDifficulty(3_000, 'walking', 20, 1.5 * 3600)).toBe('intermediate');
+    expect(calculateRouteDifficulty(3_000, 'hiking', 20, 1.5 * 3600)).toBe('easy');
+  });
+
+  it('should normalize backend values and build readable descriptions including duration', () => {
     expect(normalizeRouteDifficulty('EASY')).toBe('easy');
     expect(normalizeRouteDifficulty('MEDIUM')).toBe('intermediate');
     expect(normalizeRouteDifficulty('HARD')).toBe('hard');
+    expect(normalizeRouteCategory('CYCLING')).toBe('cycling');
+    expect(normalizeRouteCategory(undefined)).toBe('hiking');
 
     expect(describeDifficultyForCategory('cycling', 'easy')).toContain('Easy for Cycling');
-    expect(describeDifficultyForCategory('hiking', 'hard')).toContain('15+ km');
+    expect(describeDifficultyForCategory('hiking', 'hard')).toContain('> 15 km');
+    expect(describeDifficultyForCategory('hiking', 'hard')).toContain('> 4 h');
     expect(categoryDifficultyGuide('running')).toContain('Running scale');
   });
 });

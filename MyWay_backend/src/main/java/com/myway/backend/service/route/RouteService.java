@@ -72,7 +72,7 @@ public class RouteService {
             Double startLongitude = points.isEmpty() ? null : points.getFirst().getLongitude();
             Difficulty effectiveDifficulty = difficulty != null
                     ? difficulty
-                    : RouteDifficultyCalculator.calculate(category, distanceMeters, points);
+                    : RouteDifficultyCalculator.calculate(category, distanceMeters, estimatedTimeInMinutes, points);
 
             Route route = Route.builder()
                     .name(name.trim())

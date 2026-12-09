@@ -361,7 +361,12 @@ protected readonly editRecommendedDifficulty = computed<RouteDifficulty | null>(
   if (!route) return null;
   const elevation = this.sidebar.elevation();
   const ascent = elevation.status === 'ready' ? elevation.stats.ascentMeters : null;
-  return calculateRouteDifficulty(route.distanceMeters, this.editTrackCategory(), ascent);
+  const category = this.editTrackCategory();
+  const durationSeconds =
+    category === route.category
+      ? route.durationSeconds
+      : calculateEstimatedDuration(route.distanceMeters, category);
+  return calculateRouteDifficulty(route.distanceMeters, category, ascent, durationSeconds);
 });
 
 protected openEditTrackModal(): void {

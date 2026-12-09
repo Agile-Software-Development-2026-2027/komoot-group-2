@@ -140,7 +140,12 @@ export class SidebarService {
       const current = this.plannedDetails();
       this.plannedDetails.set({
         ...current,
-        difficulty: calculateRouteDifficulty(route.distanceMeters, current.category),
+        difficulty: calculateRouteDifficulty(
+          route.distanceMeters,
+          current.category,
+          null,
+          route.durationSeconds,
+        ),
       });
     }
     this.select({ kind: 'planned', route });
@@ -259,7 +264,12 @@ export class SidebarService {
     const selected = this.selectedRoute();
     if (selected?.kind === 'planned' && selected.route === key && !this.plannedDifficultyOverridden) {
       const current = this.plannedDetails();
-      const computed = calculateRouteDifficulty(selected.route.distanceMeters, current.category, ascentMeters);
+      const computed = calculateRouteDifficulty(
+        selected.route.distanceMeters,
+        current.category,
+        ascentMeters,
+        selected.route.durationSeconds,
+      );
       if (computed !== current.difficulty) {
         this.plannedDetails.set({ ...current, difficulty: computed });
       }
