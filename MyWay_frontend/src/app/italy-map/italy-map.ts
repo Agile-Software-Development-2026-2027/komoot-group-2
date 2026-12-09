@@ -227,6 +227,13 @@ const MAP_STYLES: MapStyle[] = [
   },
 ];
 
+/** How long the camera must stay still before the area is loaded */
+const CAMERA_IDLE_MS = 1000;
+/** Radius of the area loaded around the center of the screen */
+const EXPLORE_RADIUS_KM = 100;
+/** How long the "nothing here" message stays on screen */
+const NO_RESULTS_MESSAGE_MS = 3000;
+
 @Component({
   selector: 'app-italy-map',
   imports: [],
@@ -301,6 +308,14 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   /** Public waypoints loaded from the backend (kept apart so loading a GPX file does not clear them) */
   private publicWaypointLayer?: L.FeatureGroup;
   private nearbySubscription?: Subscription;
+  /** Ids of the public waypoints already on the map, so loading another area never duplicates them */
+  private readonly loadedWaypointIds = new Set<number>();
+  /** Timer that fires when the camera has been still for CAMERA_IDLE_MS */
+  private idleTimer?: ReturnType<typeof setTimeout>;
+  /** Center of the last area loaded, to skip a reload when the camera did not really move */
+  private lastLoadedCenter?: L.LatLng;
+  private exploreWaypointsSubscription?: Subscription;
+  private exploreRoutesSubscription?: Subscription;
   /** Waypoints created by the user with "Add Waypoint" */
   private newWaypointLayer?: L.FeatureGroup;
   /** Marker that follows the mouse while a new waypoint is being placed */
@@ -453,6 +468,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.nearbyRouteLayer = L.featureGroup().addTo(this.map);
     this.newWaypointLayer = L.featureGroup().addTo(this.map);
     void this.loadNearbyWaypoints();
+    this.watchCameraIdle();
 
     // Update the tracks when the user changes color or thickness ("Custom Route" in the sidebar).
     // Only what changed is applied, so a new thickness keeps each GPX track's category color.
@@ -796,7 +812,20 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     if (!this.publicWaypointLayer) return;
     this.publicWaypointLayer.clearLayers();
     this.forgetWaypoints(this.publicWaypointLayer);
+    this.loadedWaypointIds.clear();
+    this.addPublicWaypoints(waypoints);
+  }
+
+  /** Adds the public waypoints not already on the map (the others stay untouched). Returns how many are new. */
+  private addPublicWaypoints(waypoints: GpxWaypoint[]): number {
+    const layer = this.publicWaypointLayer;
+    if (!layer) return 0;
+    let added = 0;
     for (const wp of waypoints) {
+      if (wp.id !== undefined) {
+        if (this.loadedWaypointIds.has(wp.id)) continue;
+        this.loadedWaypointIds.add(wp.id);
+      }
       const marker = L.marker([wp.lat, wp.lon], { icon: createWaypointIcon(wp) });
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
@@ -804,10 +833,72 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         this.activeWaypoint = wp;
         this.openWaypointDetails(wp);
       });
-      marker.addTo(this.publicWaypointLayer);
-      this.waypointMarkers.set(wp, {marker, layer: this.publicWaypointLayer});
+      marker.addTo(layer);
+      this.waypointMarkers.set(wp, { marker, layer });
+      added++;
     }
     this.applyWaypointFilters(this.routeFilter.filters());
+    return added;
+  }
+
+  /**
+   * When the camera stops and stays still for 1 second, loads the public waypoints and routes
+   * within 100 km of the center of the screen and adds them to the ones already shown.
+   */
+  private watchCameraIdle(): void {
+    this.map?.on('movestart', () => clearTimeout(this.idleTimer));
+    this.map?.on('moveend', () => {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = setTimeout(() => this.loadAroundCameraCenter(), CAMERA_IDLE_MS);
+    });
+  }
+
+  private loadAroundCameraCenter(): void {
+    if (!this.map || !this.publicWaypointLayer || !this.nearbyRouteLayer) return;
+    const center = this.map.getCenter();
+    if (this.lastLoadedCenter && this.map.distance(center, this.lastLoadedCenter) < 1000) return;
+    this.lastLoadedCenter = center;
+    const position: LatLon = { lat: center.lat, lon: center.lng };
+
+    let pending = 2;
+    let found = 0;
+    const done = (count: number): void => {
+      found += count;
+      if (--pending === 0 && found === 0) {
+        this.gpxService.showNotification(
+          { type: 'info', message: `No routes or waypoints within ${EXPLORE_RADIUS_KM} km of this point.` },
+          NO_RESULTS_MESSAGE_MS,
+        );
+      }
+    };
+    const fail = (message: string) => () => {
+      this.gpxService.showNotification({ type: 'error', message });
+      done(0);
+    };
+
+    this.exploreWaypointsSubscription?.unsubscribe();
+    this.exploreWaypointsSubscription = this.waypointApi.loadNearby(position, EXPLORE_RADIUS_KM).subscribe({
+      next: (waypoints) => {
+        this.addPublicWaypoints(waypoints);
+        done(waypoints.length); // anything found counts, even if already on the map
+      },
+      error: fail('Could not load the nearby waypoints.'),
+    });
+    this.exploreRoutesSubscription?.unsubscribe();
+    this.exploreRoutesSubscription = this.routePublishing.getNearbyRoutes(position, EXPLORE_RADIUS_KM).subscribe({
+      next: (routes) => {
+        this.addNearbyRoutes(routes);
+        done(routes.length);
+      },
+      error: fail('Could not load the nearby routes.'),
+    });
+  }
+
+  /** Adds the routes not already on the map to the ones shown. */
+  private addNearbyRoutes(routes: NearbyRoute[]): void {
+    const known = new Set(this.nearbyRoutes.map((r) => r.id));
+    const fresh = routes.filter((r) => !known.has(r.id));
+    if (fresh.length > 0) this.renderNearbyRoutes([...this.nearbyRoutes, ...fresh]);
   }
     /** Hides the waypoints that miss 3 or more filters, fades (with a message) those that miss 1 or 2. */
   private applyWaypointFilters(filters: RouteFilters): void {
@@ -1301,6 +1392,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.styleSubscription?.unsubscribe();
     this.nearbySubscription?.unsubscribe();
     this.nearbyRoutesSubscription?.unsubscribe();
+    this.exploreWaypointsSubscription?.unsubscribe();
+    this.exploreRoutesSubscription?.unsubscribe();
+    clearTimeout(this.idleTimer);
     this.nearbyRouteLayer = undefined;
     this.placement.stop();
     this.publishSubscription?.unsubscribe();

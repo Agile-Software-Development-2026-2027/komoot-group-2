@@ -51,7 +51,7 @@ export interface ParsedGpx {
 }
 
 export interface GpxNotification {
-  type: 'success' | 'error';
+  type: 'success' | 'error' | 'info';
   message: string;
 }
 
