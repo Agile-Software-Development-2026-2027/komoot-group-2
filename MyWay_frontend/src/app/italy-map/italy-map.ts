@@ -294,6 +294,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private readonly trackHitLines = new Map<GpxTrack, L.Polyline[]>();
   /** Small marker on the center of the radius filter */
   private centerMarker?: L.CircleMarker;
+  //Blue circle around the center
+  private radiusCircle?: L.Circle;
   private gpxSubscription?: Subscription;
   private styleSubscription?: Subscription;
   /** Public waypoints loaded from the backend (kept apart so loading a GPX file does not clear them) */
@@ -421,10 +423,11 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     effect(
       () => {
         const filters = this.routeFilter.filters();
-        this.renderFilterCenter(filters.center);
+        this.renderFilterCenter(filters.center, filters.radiusKm);
         this.applyFilters(filters);
         this.applyWaypointFilters(filters);
         this.applyNearbyRouteFilters(filters);
+        this.renderFilterCenter(filters.center, filters.radiusKm);
       },
       { injector: this.injector },
       );
@@ -731,20 +734,34 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** Small marker on the center of the radius filter */
-  private renderFilterCenter(center: LatLon | null): void {
+  /** Small marker on the center of the radius filter, with circle */
+  private renderFilterCenter(center: LatLon | null, radiusKm: number): void {
     if (!this.map) return;
 
     this.centerMarker?.remove();
-    this.centerMarker = center
-      ? L.circleMarker([center.lat, center.lon], {
+    this.radiusCircle?.remove();
+    if(!center) {
+      this.centerMarker = undefined;
+      this.radiusCircle = undefined;
+      return;
+    }
+    this.radiusCircle= 
+    L.circle([center.lat, center.lon], {
+      radius: radiusKm * 1000,
+      color: '#2563eb',
+      weight: 0.5,
+      fillColor: '#2563eb',
+      fillOpacity: 0.1,
+      interactive: false,
+    }).addTo(this.map);
+
+    this.centerMarker = L.circleMarker([center.lat, center.lon], {
           radius: 7,
           color: '#ffffff',
           weight: 2,
           fillColor: '#2563eb',
           fillOpacity: 1,
-        }).addTo(this.map)
-      : undefined;
+        }).addTo(this.map);
   }
 
   /**
@@ -1192,7 +1209,11 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       });
       // Radar icon: filter routes and waypoints
       this.filterButton = this.createToolButton(bar, RADAR_ICON, 'Filter routes and waypoints', () =>{
+       if (this.sidebar.isOpen() && this.sidebar.mode() === 'filters') {
+        this.sidebar.close();
+       } else{
         this.sidebar.showFilters();
+       }
       }) ;
       // Map Style icon
       this.createToolButton(bar, LAYERS_ICON, 'Map style', () => {
