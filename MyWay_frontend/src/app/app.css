@@ -63,6 +63,16 @@
   color: #dc2626;
 }
 
+.toast-info {
+  background: #eff6ff;
+  color: #1e3a8a;
+  border: 1px solid #bfdbfe;
+}
+
+.toast-info .toast-icon {
+  color: #2563eb;
+}
+
 .toast-icon {
   display: flex;
   align-items: center;
