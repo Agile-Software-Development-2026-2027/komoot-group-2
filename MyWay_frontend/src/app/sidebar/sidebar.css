@@ -26,7 +26,7 @@
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 12px;
   background: #ffffff;
-  color: #1f2a44;
+  color: var(--ui-primary);
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
   cursor: pointer;
   transition: opacity 0.2s ease, transform 0.25s ease, background 0.15s ease, color 0.15s ease,
@@ -35,7 +35,7 @@
 
 .sidebar-toggle:hover,
 .sidebar-toggle:focus-visible {
-  background: #2563eb;
+  background: var(--ui-accent);
   color: #ffffff;
   outline: none;
 }
@@ -101,11 +101,11 @@
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: #1f2a44;
+  color: var(--ui-primary);
 }
 
 .panel-brand svg {
-  color: #0284c7;
+  color: var(--ui-accent);
 }
 
 .panel-close {
@@ -337,18 +337,18 @@
   padding: 12px;
   border: none;
   border-radius: 10px;
-  background: #2563eb;
+  background: var(--ui-accent);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px var(--ui-accent-ring);
   transition: background 0.15s ease;
 }
 
 .btn-primary:hover,
 .btn-primary.active {
-  background: #1d4ed8;
+  background: var(--ui-accent-hover);
 }
 
 .color-input::-webkit-color-swatch-wrapper {
@@ -367,7 +367,7 @@
 
 .weight-input {
   width: 100%;
-  accent-color: #2563eb;
+  accent-color: var(--ui-accent);
   cursor: pointer;
 }
 
@@ -511,7 +511,7 @@
 }
 
 .edit-text-input:focus {
-  border-color: #2563eb;
+  border-color: var(--ui-accent);
 }
 
 .category-select-grid {
@@ -534,8 +534,8 @@
 }
 
 .category-select-chip.selected {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
   color: #ffffff;
 }
 
@@ -608,7 +608,7 @@
   padding: 8px 18px;
   border-radius: 8px;
   border: none;
-  background: #2563eb;
+  background: var(--ui-accent);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -616,17 +616,17 @@
 }
 
 .btn-modal-save:hover {
-  background: #1d4ed8;
+  background: var(--ui-accent-hover);
 }
 
 .btn-secondary {
   width: 100%;
   margin-top: 10px;
   padding: 12px;
-  border: 1.5px solid #2563eb;
+  border: 1.5px solid var(--ui-accent);
   border-radius: 10px;
   background: #ffffff;
-  color: #2563eb;
+  color: var(--ui-accent);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -634,7 +634,7 @@
 }
 
 .btn-secondary:hover {
-  background: #eff6ff;
+  background: var(--ui-accent-soft);
 }
 
 .btn-modal-save:disabled,
