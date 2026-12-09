@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as L from 'leaflet';
 
 import { ItalyMap } from './italy-map';
-import { WAYPOINT_ENDPOINTS } from '../config/api.config';
+import { ROUTE_ENDPOINTS, WAYPOINT_ENDPOINTS } from '../config/api.config';
 import { AuthService } from '../services/auth.service';
 import { GpxService, type GpxWaypoint } from '../services/gpx.service';
 import { ITALY_CENTER } from '../services/location.service';
@@ -270,6 +270,104 @@ describe('ItalyMap', () => {
 
       expect(wp.isPublic).toBe(false);
       expect(component.isPublishing()).toBe(false);
+    });
+  });
+  describe('loading the area where the camera stops', () => {
+    let http: HttpTestingController;
+
+    const wpJson = (id: number) => ({
+      id, categories: ['FOUNTAIN'], description: 'Water', latitude: 40 + id / 100, longitude: 12, photos: [], publisher: 'bob',
+    });
+    const routeJson = (id: number) => ({
+      id, name: `Route ${id}`, category: 'HIKING', difficulty: 'EASY', distanceMeters: 1000,
+      estimatedTimeInMinutes: 30, publisherUsername: 'bob', pictureUrl: null,
+      startLatitude: 40, startLongitude: 12, distanceFromUserKm: 1,
+    });
+    const publicLayers = () =>
+      (component as unknown as { publicWaypointLayer: L.FeatureGroup }).publicWaypointLayer.getLayers();
+    const routeLayers = () =>
+      (component as unknown as { nearbyRouteLayer: L.FeatureGroup }).nearbyRouteLayer.getLayers();
+
+    /** Moves the camera, then lets 1 second pass */
+    function moveCameraAndWait(lat: number, lng: number): void {
+      (component as unknown as { map: L.Map }).map.setView([lat, lng], 9, { animate: false });
+      vi.advanceTimersByTime(1000);
+    }
+
+    beforeEach(async () => {
+      http = TestBed.inject(HttpTestingController);
+      await fixture.whenStable();
+      // answer the startup requests
+      http.match((r) => r.url === WAYPOINT_ENDPOINTS.nearby || r.url === ROUTE_ENDPOINTS.nearby)
+        .forEach((r) => r.flush([]));
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('should load waypoints and routes within 100 km of the screen center after 1 second', () => {
+      (component as unknown as { map: L.Map }).map.setView([41, 13], 9, { animate: false });
+      vi.advanceTimersByTime(999);
+      http.expectNone((r) => r.url === WAYPOINT_ENDPOINTS.nearby);
+
+      vi.advanceTimersByTime(1);
+      const wpReq = http.expectOne((r) => r.url === WAYPOINT_ENDPOINTS.nearby);
+      const routeReq = http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby);
+      for (const req of [wpReq, routeReq]) {
+        expect(req.request.params.get('lat')).toBe('41');
+        expect(req.request.params.get('lon')).toBe('13');
+        expect(req.request.params.get('radiusKm')).toBe('100');
+      }
+    });
+
+    it('should wait again when the camera moves before the 1 second is over', () => {
+      const map = (component as unknown as { map: L.Map }).map;
+      map.setView([41, 13], 9, { animate: false });
+      vi.advanceTimersByTime(700);
+      map.setView([43, 11], 9, { animate: false });
+      vi.advanceTimersByTime(700);
+      http.expectNone((r) => r.url === WAYPOINT_ENDPOINTS.nearby);
+
+      vi.advanceTimersByTime(300);
+      expect(http.expectOne((r) => r.url === WAYPOINT_ENDPOINTS.nearby).request.params.get('lat')).toBe('43');
+      http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby);
+    });
+
+    it('should add the new items to the ones already on the map without duplicates', () => {
+      moveCameraAndWait(41, 13);
+      http.expectOne((r) => r.url === WAYPOINT_ENDPOINTS.nearby).flush([wpJson(1), wpJson(2)]);
+      http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby).flush([routeJson(1)]);
+      expect(publicLayers()).toHaveLength(2);
+      expect(routeLayers()).toHaveLength(1);
+
+      moveCameraAndWait(43, 11);
+      http.expectOne((r) => r.url === WAYPOINT_ENDPOINTS.nearby).flush([wpJson(2), wpJson(3)]);
+      http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby).flush([routeJson(1), routeJson(2)]);
+
+      expect(publicLayers()).toHaveLength(3);
+      expect(routeLayers()).toHaveLength(2);
+    });
+
+    it('should show a short info message when nothing is found', () => {
+      const gpx = TestBed.inject(GpxService);
+      const notify = vi.spyOn(gpx, 'showNotification');
+      moveCameraAndWait(41, 13);
+      http.expectOne((r) => r.url === WAYPOINT_ENDPOINTS.nearby).flush([]);
+      http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby).flush([]);
+
+      expect(notify).toHaveBeenCalledWith(
+        { type: 'info', message: 'No routes or waypoints within 100 km of this point.' },
+        3000,
+      );
+    });
+
+    it('should not show the message when something is found', () => {
+      const notify = vi.spyOn(TestBed.inject(GpxService), 'showNotification');
+      moveCameraAndWait(41, 13);
+      http.expectOne((r) => r.url === WAYPOINT_ENDPOINTS.nearby).flush([]);
+      http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby).flush([routeJson(1)]);
+
+      expect(notify).not.toHaveBeenCalled();
     });
   });
 });
