@@ -180,6 +180,9 @@ export class Sidebar {
     this.routeFilter.setTotKm(null);
     this.lengthWindow.set(startWindow(MIN_ROUTE_KM, INITIAL_RADIUS_SLIDE_MAX_KM));
   }
+  protected clearAltitude(): void {
+    this.routeFilter.setMaxAltitude(MAX_ALTITUDE_METERS);
+  }
 
   protected resetFilters(): void {
     this.routeFilter.reset();

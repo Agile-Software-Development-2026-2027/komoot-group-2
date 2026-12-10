@@ -112,6 +112,11 @@ describe('evaluateTrack', () => {
     expect(two.failed).toEqual(['Outside the selected radius', 'Outside the selected time']);
     expect(three.visibility).toBe('hidden');
   });
+  it('reports a track of a different category', () => {
+    const track = makeTrack(NEAR_LAT, { category: 'cycling' });
+    expect(evaluateTrack(track, filters({ category: 'hiking' })).failed).toEqual(['Category not in the selection']);
+    expect(evaluateTrack(track, filters({ category: 'cycling' })).failed).toEqual([]);
+  });
 });
 
 // ---------- public routes ----------
@@ -136,6 +141,13 @@ describe('evaluatePublicRoute', () => {
   it('keeps a route when the points are not loaded yet', () => {
     const result = evaluatePublicRoute(makePublicRoute(), [], filters({ center: CENTER, maxAltitude: 2000 }));
     expect(result.visibility).toBe('visible');
+  });
+  it('compares the category of a public route without caring about upper case', () => {
+    const route = makePublicRoute({ category: 'HIKING' });
+    expect(evaluatePublicRoute(route, makePoints(NEAR_LAT), filters({ category: 'hiking' })).failed).toEqual([]);
+    expect(evaluatePublicRoute(route, makePoints(NEAR_LAT), filters({ category: 'cycling' })).failed).toEqual([
+      'Category not in the selection',
+    ]);
   });
 });
 

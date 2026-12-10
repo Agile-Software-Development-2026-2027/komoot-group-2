@@ -202,10 +202,10 @@
          <!-- Difficulty -->
         <div class="route-subsection">
           <h4 class="subsection-title">Difficulty</h4>
-          <div class="difficulty-filter-row">
+          <div class="category-select-grid filter-chip-row spread">
             @for (diff of availableRouteDifficulties; track diff) {
-            <button type="button" class="difficulty-filter-btn" [attr.data-difficulty]="diff"
-              [class.on]="filters().difficulties.includes(diff)"
+            <button type="button" class="category-select-chip" [attr.data-difficulty]="diff"
+              [class.selected]="filters().difficulties.includes(diff)"
               [attr.aria-pressed]="filters().difficulties.includes(diff)"
               (click)="routeFilter.toggleDifficulty(diff)">
               {{ diff }}
@@ -292,8 +292,29 @@
             </div>
             <span class="filter-limit">8000 m</span>
           </div>
+          @if (altitudePosition() < altitudeSteps) {
+          <button type="button" class="filter-link" (click)="clearAltitude()">Clear filter</button>
+          }
         </div>
-        <button type="button" class="btn-secondary" (click)="resetFilters()">Reset all filters</button>
+
+        <!-- Category -->
+        <div class="route-subsection">
+          <h4 class="subsection-title">Category</h4>
+          <div class="category-select-grid filter-chip-row one-line">
+            @for (cat of availableRouteCategories; track cat) {
+            <button type="button" class="category-select-chip"
+              [class.selected]="filters().category === cat"
+              [attr.aria-pressed]="filters().category === cat"
+              (click)="routeFilter.toggleCategory(cat)">
+              {{ cat }}
+            </button>
+            }
+          </div>
+          @if (filters().category !== null) {
+          <button type="button" class="filter-link" (click)="routeFilter.clearCategory()">Clear filter</button>
+          }
+        </div>
+        <button type="button" class="btn-secondary filter-reset" (click)="resetFilters()">Reset all filters</button>
       </section>
     }
   </div>

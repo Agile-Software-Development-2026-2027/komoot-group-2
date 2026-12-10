@@ -1,10 +1,11 @@
 import* as L from 'leaflet';
-import type { GpxTrack,GpxWaypoint, RouteDifficulty } from '../services/gpx.service';
+import type { GpxTrack,GpxWaypoint, RouteDifficulty,RouteCategory } from '../services/gpx.service';
 import type { LatLon } from '../services/route-planner.service';
 import { computeElevationStats } from './route-stats';
 import type { RoutePoint, PublishedRoute} from '../services/route-publishing.service';
+import { ROUTE_CATEGORY_CONFIG } from '../italy-map/italy-map';
 /** The data of a public route that the filters use (a published route and a nearby route both have it) */
-export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes'>;
+export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes' | 'category'>;
 
 export const MAX_ALTITUDE_METERS=8000;
 export const DEFAULT_ROUTE_KM=5;
@@ -26,6 +27,7 @@ export interface RouteFilters {
     maxAltitude: number;
     totKm: number | null;
     time : number|null; 
+    category: RouteCategory | null;
 }
 export const DEFAULT_ROUTE_FILTERS: RouteFilters ={
 center: null,
@@ -34,6 +36,7 @@ difficulties: [...ALL_DIFFICULTIES],
 maxAltitude: MAX_ALTITUDE_METERS,
 totKm: null,
 time : null,
+category: null,
 };
 
 export interface FilterResult {
@@ -188,6 +191,10 @@ function difficultyMatches(difficulty: RouteDifficulty |undefined, filters: Rout
     if(difficulty===undefined) return true;
     return filters.difficulties.includes(difficulty);
 }
+function categoryMatches(category: string | null | undefined, filters: RouteFilters): boolean{
+    if(filters.category === null || !category) return true;
+    return category.toLowerCase() === filters.category;
+}
 //returns true if the filter is active
 export function isAltitudeFilterActive (filters: RouteFilters): boolean {
 return filters.maxAltitude < MAX_ALTITUDE_METERS;
@@ -220,6 +227,7 @@ function summarize(failed:string[]): FilterResult{
     if (!difficultyMatches(trackDifficulty(track),filters)) failed.push('Difficulty not in the selection');
     if (!trackLengthMatches(track,filters)) failed.push('Outside the selected length');
     if (!trackAltitudeMatches(track,filters)) failed.push('Outside the selected elevation');
+    if (!categoryMatches(track.category,filters))failed.push('Category not in the selection')
     return summarize(failed);
  }
 export function evaluatePublicRoute(route: PublicRouteData, points: RoutePoint[], filters: RouteFilters): FilterResult{
@@ -229,6 +237,7 @@ export function evaluatePublicRoute(route: PublicRouteData, points: RoutePoint[]
     if(!difficultyMatches(pubRouteDifficulty(route,points),filters)) failed.push('Difficulty not in the selection');
     if(!pubRouteLengthMatches(route,filters)) failed.push('Outside the selected length');
     if(!pubRouteAltitudeMatches(points,filters)) failed.push('Outside the selected elevation');
+    if(!categoryMatches(route.category,filters)) failed.push('Category not in the selection')
     return summarize(failed);
 }
 

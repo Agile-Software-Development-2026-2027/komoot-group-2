@@ -667,26 +667,35 @@
   color: #b91c1c;
 }
 /*Filters*/
-.difficulty-filter-row {
-  display: flex;
+/* rows of buttons in the filters panel: centered in the sidebar */
+.category-select-grid.filter-chip-row {
+  justify-content: center;
+  gap: 12px;
+}
+
+/* the categories stay on one line */
+.category-select-grid.filter-chip-row.one-line {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.filter-chip-row.one-line .category-select-chip {
+  padding: 6px 8px;
+}
+
+/*color difficulty buttons */
+.category-select-chip.selected[data-difficulty='easy']         { background: hsl(141, 66%, 51%); border-color: #000000; color: #000000; }
+.category-select-chip.selected[data-difficulty='intermediate'] { background: #eaf84d; border-color: #000000; color: #000000; }
+.category-select-chip.selected[data-difficulty='hard']         { background: #ea3434; border-color: #000000; color: #000000; }
+/* difficulty buttons: same width, they fill the whole row of the sidebar */
+.category-select-grid.filter-chip-row.spread {
   gap: 8px;
 }
-.difficulty-filter-btn {
+.filter-chip-row.spread .category-select-chip {
   flex: 1;
   padding: 7px 4px;
-  border: 1px solid #000000;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #000000;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: capitalize;
-  cursor: pointer;
-  transition: background 0.15s ease;
+  text-align: center;
 }
-.difficulty-filter-btn.on[data-difficulty='easy']         { background: #2cfa74; }
-.difficulty-filter-btn.on[data-difficulty='intermediate'] { background: #e9c534; }
-.difficulty-filter-btn.on[data-difficulty='hard']         { background: #ea3434; }
+
 .filter-slider {
   display: flex;
   align-items: center;
@@ -791,4 +800,7 @@
   margin-top: 0;
   padding: 8px 16px;
   font-size: 13px;
+}
+.btn-secondary.filter-reset {
+  margin-top: 28px;
 }
