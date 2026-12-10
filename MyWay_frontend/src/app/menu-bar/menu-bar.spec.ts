@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { MenuBar } from './menu-bar';
 import { GpxExportService } from '../services/gpx-export.service';
@@ -72,6 +72,48 @@ describe('MenuBar', () => {
     fixture.detectChanges();
 
     expect(downloadSpy).toHaveBeenCalledTimes(1);
+    expect(component.isFileMenuOpen).toBe(false);
+    expect(host.querySelector('.dropdown-menu')).toBeNull();
+  });
+
+  it('should close the File dropdown when clicking another menu bar item or navigating', async () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const fileBtn = host.querySelector<HTMLButtonElement>('.menu-dropdown-container .menu-btn')!;
+
+    // Clicking another item inside the menu bar (e.g. Explore link) closes the dropdown
+    fileBtn.click();
+    fixture.detectChanges();
+    expect(component.isFileMenuOpen).toBe(true);
+
+    const exploreLink = host.querySelector<HTMLAnchorElement>('a[routerLink="/explore"]')!;
+    exploreLink.click();
+    fixture.detectChanges();
+
+    expect(component.isFileMenuOpen).toBe(false);
+    expect(host.querySelector('.dropdown-menu')).toBeNull();
+
+    // Navigating via the router also closes the dropdown
+    fileBtn.click();
+    fixture.detectChanges();
+    expect(component.isFileMenuOpen).toBe(true);
+
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'explore', children: [] }]);
+    await router.navigateByUrl('/explore');
+    await fixture.whenStable();
+
+    expect(component.isFileMenuOpen).toBe(false);
+    expect(host.querySelector('.dropdown-menu')).toBeNull();
+
+    // Dragging/interacting with the map (mousedown/pointerdown even without a click) also closes the dropdown
+    fileBtn.click();
+    await fixture.whenStable();
+    expect(component.isFileMenuOpen).toBe(true);
+
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    await fixture.whenStable();
+
     expect(component.isFileMenuOpen).toBe(false);
     expect(host.querySelector('.dropdown-menu')).toBeNull();
   });

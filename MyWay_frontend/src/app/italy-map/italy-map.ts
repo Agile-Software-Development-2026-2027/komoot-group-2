@@ -22,7 +22,8 @@ import { WaypointPlacementService } from '../services/waypoint-placement.service
 import { TrackStyleHandler } from '../services/track-style-handler.service';
 import { LatLon, PlannedRoute, RoutePlannerService } from '../services/route-planner.service';
 import { SIDEBAR_MAP_OVERLAP_PX, SidebarService } from '../services/sidebar.service';
-import { formatDistance, formatDuration } from '../utils/route-stats';
+import { calculateRouteDifficulty } from '../utils/route-difficulty';
+import { computeElevationStats, formatDistance, formatDuration } from '../utils/route-stats';
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import { evaluateTrack,evaluatePublicRoute,ALL_DIFFICULTIES,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
@@ -134,12 +135,6 @@ export function calculateEstimatedDuration(distanceMeters: number, category: Rou
   const speedKmH = ROUTE_CATEGORY_CONFIG[category]?.speedKmH ?? 4.0;
   const speedMetersPerSec = (speedKmH * 1000) / 3600;
   return Math.round(distanceMeters / speedMetersPerSec);
-}
-
-function calculateDifficulty(distanceMeters: number): RouteDifficulty {
-  if (distanceMeters < 5000) return 'easy';
-  if (distanceMeters < 15000) return 'intermediate';
-  return 'hard';
 }
 
 const DEFAULT_STYLE = {
@@ -655,7 +650,15 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       if (track.estimatedDurationSeconds === undefined) {
         track.estimatedDurationSeconds = calculateEstimatedDuration(track.distanceMeters, track.category);
       }
-      if (!track.difficulty) track.difficulty = calculateDifficulty(track.distanceMeters);
+      if (!track.difficulty) {
+        const elevationStats = computeElevationStats(track.segments.flatMap((seg) => seg.elevations ?? []));
+        track.difficulty = calculateRouteDifficulty(
+          track.distanceMeters,
+          track.category,
+          elevationStats?.ascentMeters,
+          track.estimatedDurationSeconds,
+        );
+      }
 
             const lines: L.Polyline[] = [];
       this.trackLines.set(track, lines);

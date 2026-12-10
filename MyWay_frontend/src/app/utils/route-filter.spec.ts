@@ -100,6 +100,13 @@ describe('evaluateTrack', () => {
     expect(evaluateTrack(hardTrack, filters({ difficulties: ['easy', 'intermediate'] })).failed).toEqual([
       'Difficulty not in the selection',
     ]);
+    // 20 km flat with 1.2 h for cycling is easy (category-aware difficulty shared with route-difficulty.ts)
+    const cyclingTrack = makeTrack(NEAR_LAT, {
+      category: 'cycling',
+      distanceMeters: 20000,
+      estimatedDurationSeconds: 4320,
+    });
+    expect(evaluateTrack(cyclingTrack, filters({ difficulties: ['easy'] })).failed).toEqual([]);
   });
 
   it('is near with 1 or 2 filters not respected and hidden with 3', () => {
