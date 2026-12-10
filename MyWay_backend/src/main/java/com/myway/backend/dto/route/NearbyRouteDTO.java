@@ -22,4 +22,5 @@ public class NearbyRouteDTO {
     private double startLatitude;
     private double startLongitude;
     private double distanceFromUserKm;
+    private Double elevationGain;
 }

@@ -78,7 +78,72 @@
     <button type="button" class="menu-btn">Help</button>
   </div>
 
-  <div class="user-container">
+  <div class="nav-actions">
+    <div class="theme-container">
+      <button
+        type="button"
+        class="theme-btn"
+        [class.active]="isThemePopupOpen()"
+        (click)="toggleThemePopup($event)"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="isThemePopupOpen()"
+        aria-label="Appearance settings"
+        title="Appearance">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="13.5" cy="6.5" r="0.75" fill="currentColor" />
+          <circle cx="17.5" cy="10.5" r="0.75" fill="currentColor" />
+          <circle cx="8.5" cy="7.5" r="0.75" fill="currentColor" />
+          <circle cx="6.5" cy="12.5" r="0.75" fill="currentColor" />
+          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z" />
+        </svg>
+      </button>
+
+      @if (isThemePopupOpen()) {
+        <div
+          class="theme-popup"
+          role="dialog"
+          aria-labelledby="appearance-title"
+          (click)="$event.stopPropagation()">
+          <div class="theme-popup-header">
+            <h3 id="appearance-title" class="login-title">Appearance</h3>
+            <button
+              type="button"
+              class="theme-reset-btn"
+              [disabled]="themeService.isDefault()"
+              (click)="resetInterfaceTheme()">
+              Reset
+            </button>
+          </div>
+
+          <div class="theme-section">
+            <span class="theme-section-label">Interface color</span>
+            <div class="theme-palette-grid" role="group" aria-label="Interface color palette">
+              @for (theme of themes; track theme.id) {
+                <button
+                  type="button"
+                  class="theme-option"
+                  [class.active]="activeTheme().id === theme.id"
+                  [attr.aria-pressed]="activeTheme().id === theme.id"
+                  (click)="selectInterfaceTheme(theme.id)">
+                  <span class="theme-swatch" [style.background-color]="theme.swatch" aria-hidden="true">
+                    @if (activeTheme().id === theme.id) {
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor"
+                           stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    }
+                  </span>
+                  <span>{{ theme.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="user-container">
     <button
       type="button"
       class="user-btn"
@@ -217,6 +282,7 @@
         </form>
       </div>
     }
+    </div>
   </div>
 </nav>
 

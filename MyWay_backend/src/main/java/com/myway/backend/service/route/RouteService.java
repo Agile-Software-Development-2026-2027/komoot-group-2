@@ -155,6 +155,7 @@ public class RouteService {
                 .startLatitude(route.getStartLatitude())
                 .startLongitude(route.getStartLongitude())
                 .distanceFromUserKm(distanceKm)
+                .elevationGain(calculateElevationGain(route))
                 .build();
     }
 
@@ -247,6 +248,7 @@ public class RouteService {
                 .pictureUrl(route.getPicturePath() == null ? null : "/api/routes/" + route.getId() + "/picture")
                 .publicRoute(route.isPublic())
                 .reported(reported)
+                .elevationGain(calculateElevationGain(route))
                 .build();
     }
 
@@ -285,6 +287,24 @@ public class RouteService {
         }
         if (points < 2) {
             throw new InvalidRouteException("The GPX file must contain a route with at least 2 points.");
+        }
+    }
+
+    /** Calculate elevation gain: highest point - lowest point */
+    private Double calculateElevationGain(Route route) {
+        if (route.getGpxPath() == null) return 0.0;
+        try {
+            List<PointDTO> points = gpxReader.readPoints(route.getGpxPath());
+            double max = Double.NEGATIVE_INFINITY;
+            double min = Double.POSITIVE_INFINITY;
+            for (PointDTO p : points) {
+                if (p.getElevation() == null) continue;
+                max = Math.max(max, p.getElevation());
+                min = Math.min(min, p.getElevation());
+            }
+            return max < min ? 0.0 : Math.round((max - min) * 10.0) / 10.0;
+        } catch (RuntimeException e) {
+            return 0.0; // fallback
         }
     }
 }
