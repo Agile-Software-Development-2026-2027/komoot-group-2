@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ROUTE_CATEGORY_CONFIG, calculateEstimatedDuration } from '../italy-map/italy-map';
 import { GpxService, GpxTrack, GpxTrackSegment, ParsedGpx, RouteCategory, RouteDifficulty } from '../services/gpx.service';
-import { SidebarService } from '../services/sidebar.service';
+import { SidebarService, resolvePlannedDurationSeconds } from '../services/sidebar.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import {  INITIAL_RADIUS_SLIDE_MAX_KM,
   INITIAL_TIME_SLIDE_MAX_HOUR,
@@ -244,7 +244,7 @@ export class Sidebar {
         category: details.category,
         difficulty: details.difficulty,
         distanceMeters: selected.route.distanceMeters,
-        durationSeconds: selected.route.durationSeconds,
+        durationSeconds: resolvePlannedDurationSeconds(selected.route, details.category),
       };
     }
 

@@ -1,7 +1,11 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
-import { ElevationStats, computeElevationStats } from '../utils/route-stats';
+import {
+  ElevationStats,
+  calculateEstimatedDuration,
+  computeElevationStats,
+} from '../utils/route-stats';
 import { calculateRouteDifficulty } from '../utils/route-difficulty';
 import { ElevationService } from './elevation.service';
 import { GpxService, GpxTrack, GpxWaypoint, RouteCategory, RouteDifficulty } from './gpx.service';
@@ -41,6 +45,20 @@ export const DEFAULT_PLANNED_DETAILS: PlannedRouteDetails = {
   color: '#10b981',
   weight: 5,
 };
+
+/**
+ * Returns the estimated duration for a planned route given its selected category.
+ * Keeps the backend duration for the default 'hiking' category (computed at 4.0 km/h),
+ * and recalculates from distance and category speed for any other activity.
+ */
+export function resolvePlannedDurationSeconds(
+  route: Pick<PlannedRoute, 'distanceMeters' | 'durationSeconds'>,
+  category: RouteCategory,
+): number {
+  return category === DEFAULT_PLANNED_DETAILS.category
+    ? route.durationSeconds
+    : calculateEstimatedDuration(route.distanceMeters, category);
+}
 
 
 /** Where the elevation stats come from: the GPX file itself or the Open-Meteo terrain model */
@@ -144,7 +162,7 @@ export class SidebarService {
           route.distanceMeters,
           current.category,
           null,
-          route.durationSeconds,
+          resolvePlannedDurationSeconds(route, current.category),
         ),
       });
     }
@@ -268,7 +286,7 @@ export class SidebarService {
         selected.route.distanceMeters,
         current.category,
         ascentMeters,
-        selected.route.durationSeconds,
+        resolvePlannedDurationSeconds(selected.route, current.category),
       );
       if (computed !== current.difficulty) {
         this.plannedDetails.set({ ...current, difficulty: computed });

@@ -207,6 +207,45 @@ describe('Sidebar', () => {
     expect(host.querySelector('.difficulty-context')?.textContent).toContain('Hard for Walking');
   });
 
+  it('should recalculate estimated time when changing category of a planned route', async () => {
+    TestBed.inject(RoutePlannerService).route.set({
+      points: [
+        { lat: 41.89, lon: 12.49 },
+        { lat: 41.95, lon: 12.55 },
+      ],
+      distanceMeters: 15_000,
+      durationSeconds: 13_500, // 3 h 45 min at 4 km/h hiking
+    });
+    await fixture.whenStable();
+    http.expectOne((req) => req.url === OPEN_METEO_ELEVATION_URL).flush({ elevation: [100, 110] });
+    await fixture.whenStable();
+
+    const estimatedTime = () => statValues().find(([label]) => label === 'Estimated time')?.[1];
+    expect(estimatedTime()).toBe('3 h 45 min');
+
+    // Change planned route category from hiking to cycling (15 km at 15 km/h = 1 h 0 min)
+    host.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    await fixture.whenStable();
+    const chips = Array.from(host.querySelectorAll<HTMLButtonElement>('.edit-modal-card .category-select-chip'));
+    chips.find((c) => c.textContent?.trim() === 'cycling')!.click();
+    await fixture.whenStable();
+    host.querySelector<HTMLButtonElement>('.btn-modal-save')!.click();
+    await fixture.whenStable();
+
+    expect(estimatedTime()).toBe('1 h 0 min');
+
+    // Change to running (15 km at 9 km/h = 1 h 40 min)
+    host.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+    await fixture.whenStable();
+    const runChips = Array.from(host.querySelectorAll<HTMLButtonElement>('.edit-modal-card .category-select-chip'));
+    runChips.find((c) => c.textContent?.trim() === 'running')!.click();
+    await fixture.whenStable();
+    host.querySelector<HTMLButtonElement>('.btn-modal-save')!.click();
+    await fixture.whenStable();
+
+    expect(estimatedTime()).toBe('1 h 40 min');
+  });
+
   describe('route search', () => {
     afterEach(() => vi.useRealTimers());
 

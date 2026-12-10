@@ -21,9 +21,16 @@ import { GpxService, ParsedGpx, GpxWaypoint, WaypointCategory, GpxTrack, RouteCa
 import { WaypointPlacementService } from '../services/waypoint-placement.service';
 import { TrackStyleHandler } from '../services/track-style-handler.service';
 import { LatLon, PlannedRoute, RoutePlannerService } from '../services/route-planner.service';
-import { SIDEBAR_MAP_OVERLAP_PX, SidebarService } from '../services/sidebar.service';
+import { SIDEBAR_MAP_OVERLAP_PX, SidebarService, resolvePlannedDurationSeconds } from '../services/sidebar.service';
 import { calculateRouteDifficulty } from '../utils/route-difficulty';
-import { computeElevationStats, formatDistance, formatDuration } from '../utils/route-stats';
+import {
+  ROUTE_CATEGORY_CONFIG,
+  calculateEstimatedDuration,
+  computeElevationStats,
+  formatDistance,
+  formatDuration,
+} from '../utils/route-stats';
+export { ROUTE_CATEGORY_CONFIG, calculateEstimatedDuration };
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import { evaluateTrack,evaluatePublicRoute,ALL_DIFFICULTIES,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
@@ -111,13 +118,6 @@ const AVAILABLE_CATEGORIES: WaypointCategory[] = [
   'peak',
 ];
 
-export const ROUTE_CATEGORY_CONFIG: Record<RouteCategory, { label: string; defaultColor: string; speedKmH: number }> = {
-  'hiking':  { label: 'Hiking',  defaultColor: '#10b981', speedKmH: 4.0 },
-  'cycling': { label: 'Cycling', defaultColor: '#2563eb', speedKmH: 15.0 },
-  'running': { label: 'Running', defaultColor: '#f97316', speedKmH: 9.0 },
-  'walking': { label: 'Walking', defaultColor: '#8b5cf6', speedKmH: 4.5 },
-};
-
 function calculateTrackDistanceMeters(track: GpxTrack): number {
   let totalMeters = 0;
   for (const seg of track.segments) {
@@ -128,12 +128,6 @@ function calculateTrackDistanceMeters(track: GpxTrack): number {
     }
   }
   return Math.round(totalMeters);
-}
-
-export function calculateEstimatedDuration(distanceMeters: number, category: RouteCategory): number {
-  const speedKmH = ROUTE_CATEGORY_CONFIG[category]?.speedKmH ?? 4.0;
-  const speedMetersPerSec = (speedKmH * 1000) / 3600;
-  return Math.round(distanceMeters / speedMetersPerSec);
 }
 
 const DEFAULT_STYLE = {
@@ -257,7 +251,10 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   protected readonly routeHint = computed(() => {
     const route = this.routePlanner.route();
     if (this.routePlanner.loading()) return 'Calculating route…';
-    if (route) return `${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`;
+    if (route) {
+      const durationSeconds = resolvePlannedDurationSeconds(route, this.sidebar.plannedDetails().category);
+      return `${formatDistance(route.distanceMeters)} · ${formatDuration(durationSeconds)}`;
+    }
     if (!this.routePlanner.start()) return 'Click on the map to set the starting point';
     if (!this.routePlanner.end()) return 'Click on the map to set the destination';
     return 'Click on the map to start a new route';

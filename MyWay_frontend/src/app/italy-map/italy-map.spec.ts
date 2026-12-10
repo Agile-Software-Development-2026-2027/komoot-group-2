@@ -164,6 +164,17 @@ describe('ItalyMap', () => {
     expect(host.querySelector('.route-marker-end')).toBeTruthy();
     expect(host.querySelector('.route-panel')?.textContent).toContain('4.1 km · 55 min');
     expect(host.querySelector('.route-panel-btn.primary')?.textContent).toContain('Export GPX');
+
+    // Changing the planned route's activity updates the estimated time in the map summary bar
+    TestBed.inject(SidebarService).updatePlannedDetails({
+      name: 'MyWay Route',
+      category: 'cycling',
+      difficulty: 'easy',
+      color: '#2563eb',
+      weight: 5,
+    });
+    await fixture.whenStable();
+    expect(host.querySelector('.route-panel')?.textContent).toContain('4.1 km · 16 min');
   });
 
   it('should draw a searched public route and smoothly zoom to it when focused from the sidebar', async () => {

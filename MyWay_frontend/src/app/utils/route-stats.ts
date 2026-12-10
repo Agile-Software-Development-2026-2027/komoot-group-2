@@ -1,3 +1,18 @@
+import type { RouteCategory } from '../services/gpx.service';
+
+export const ROUTE_CATEGORY_CONFIG: Record<RouteCategory, { label: string; defaultColor: string; speedKmH: number }> = {
+  hiking: { label: 'Hiking', defaultColor: '#10b981', speedKmH: 4.0 },
+  cycling: { label: 'Cycling', defaultColor: '#2563eb', speedKmH: 15.0 },
+  running: { label: 'Running', defaultColor: '#f97316', speedKmH: 9.0 },
+  walking: { label: 'Walking', defaultColor: '#8b5cf6', speedKmH: 4.5 },
+};
+
+export function calculateEstimatedDuration(distanceMeters: number, category: RouteCategory): number {
+  const speedKmH = ROUTE_CATEGORY_CONFIG[category]?.speedKmH ?? 4.0;
+  const speedMetersPerSec = (speedKmH * 1000) / 3600;
+  return Math.round(distanceMeters / speedMetersPerSec);
+}
+
 export interface ElevationStats {
   maxMeters: number;
   minMeters: number;
