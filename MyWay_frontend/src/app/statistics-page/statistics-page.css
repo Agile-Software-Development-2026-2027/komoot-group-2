@@ -24,7 +24,7 @@
 }
 
 .stats-btn {
-  background: #2563eb;
+  background: var(--ui-accent);
   color: #ffffff;
   border: none;
   border-radius: 8px;

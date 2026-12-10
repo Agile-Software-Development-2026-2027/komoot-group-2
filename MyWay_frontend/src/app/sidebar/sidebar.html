@@ -124,7 +124,7 @@
         Custom Route
       </button>
         <!-- Save Route -->
-        <button type="button" class="btn-primary" (click)="openSaveRouteModal()" style="margin-top: 8px; background-color: #2563eb;">
+        <button type="button" class="btn-primary" (click)="openSaveRouteModal()" style="margin-top: 8px;">
           Save Route
         </button>
 
@@ -164,15 +164,15 @@
             type="button"
             (click)="fetchRoutesForFolder(folder.id)"
             style="width: 100%; text-align: left; padding: 8px 12px; font-size: 14px; font-weight: 500; border-radius: 6px; border: 1px solid #e5e7eb; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
-            [style.background-color]="activeFolderIdForRoutes() === folder.id ? '#eff6ff' : '#f9fafb'"
-            [style.color]="activeFolderIdForRoutes() === folder.id ? '#1d4ed8' : '#374151'">
+            [style.background-color]="activeFolderIdForRoutes() === folder.id ? 'var(--ui-accent-soft)' : '#f9fafb'"
+            [style.color]="activeFolderIdForRoutes() === folder.id ? 'var(--ui-accent-hover)' : '#374151'">
             <span> {{ folder.name }}</span>
             <span style="font-size: 11px; color: #9ca3af;">View</span>
           </button>
         }
      </div>
      @if (activeFolderIdForRoutes() !== null) {
-        <div style="margin-top: 16px; padding-left: 8px; border-left: 2px solid #3b82f6;">
+        <div style="margin-top: 16px; padding-left: 8px; border-left: 2px solid var(--ui-accent);">
           <h4 style="font-size: 12px; font-weight: 600; color: #4b5563; margin-bottom: 6px;">Routes in the folder:</h4>
           
           @if (savedRoutes().length === 0) {
@@ -187,7 +187,7 @@
           style="width: 100%; text-align: left; font-size: 12px; color: #374151; padding: 6px 8px; background-color: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
           title="Click to load this route on the map">
           <span> {{ route.name }}</span>
-          <span style="font-size: 10px; color: #2563eb; font-weight: 500;">Load ➔</span>
+          <span style="font-size: 10px; color: var(--ui-accent); font-weight: 500;">Load ➔</span>
         </button>
       </li>
     }

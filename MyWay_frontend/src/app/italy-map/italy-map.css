@@ -24,7 +24,7 @@
   border-radius: 10px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
   font-size: 14px;
-  color: #1f2a44;
+  color: var(--ui-primary);
   white-space: nowrap;
 }
 
@@ -38,14 +38,14 @@
 }
 
 .route-panel-btn.primary {
-  border-color: #1e88e5;
-  background: #1e88e5;
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
   color: #fff;
 }
 
 :host ::ng-deep .map-tool-btn.active,
 :host ::ng-deep .map-tool-btn.active:hover {
-  background: #1e88e5;
+  background: var(--ui-accent);
   color: #fff;
 }
 
@@ -108,7 +108,7 @@
 
 :host ::ng-deep .map-tool-btn:hover {
   background: #f4f4f4;
-  color: #1f2a44;
+  color: var(--ui-primary);
 }
 
 /*  Map Style List (opens to the left of the bottom-right tools)  */
@@ -163,7 +163,7 @@
 
 :host ::ng-deep .style-check {
   visibility: hidden;
-  color: #1e88e5;
+  color: var(--ui-accent);
   font-weight: 700;
 }
 
@@ -373,14 +373,14 @@
 .btn-customize-waypoint {
   width: 100%;
   padding: 12px;
-  background: #2563eb;
+  background: var(--ui-accent);
   color: #ffffff;
   border: none;
   border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px var(--ui-accent-ring);
   transition: background 0.15s ease, transform 0.1s ease;
 }
 
@@ -410,7 +410,7 @@
 }
 
 .btn-customize-waypoint:hover {
-  background: #1d4ed8;
+  background: var(--ui-accent-hover);
   transform: translateY(-1px);
 }
 
@@ -598,8 +598,8 @@
 }
 
 .category-select-chip.selected {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
   color: #ffffff;
 }
 
@@ -616,7 +616,7 @@
 }
 
 .edit-textarea:focus {
-  border-color: #2563eb;
+  border-color: var(--ui-accent);
 }
 
 .btn-upload-file {
@@ -701,7 +701,7 @@
   padding: 8px 18px;
   border-radius: 8px;
   border: none;
-  background: #2563eb;
+  background: var(--ui-accent);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -709,7 +709,7 @@
 }
 
 .btn-modal-save:hover {
-  background: #1d4ed8;
+  background: var(--ui-accent-hover);
 }
 
 :host ::ng-deep .leaflet-interactive {

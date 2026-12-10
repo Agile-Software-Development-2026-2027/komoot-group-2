@@ -40,7 +40,7 @@
 }
 
 .search-input:focus {
-  border-color: #2563eb;
+  border-color: var(--ui-accent);
   background: #ffffff;
 }
 
@@ -113,14 +113,14 @@
 
 .search-place-item:hover,
 .search-place-item:focus-visible {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
   outline: none;
 }
 
 .place-pin-icon {
   flex-shrink: 0;
-  color: #0284c7;
+  color: var(--ui-accent);
 }
 
 .search-place-text {
@@ -151,7 +151,7 @@
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--ui-accent);
 }
 
 .search-route-item {
@@ -170,15 +170,15 @@
 
 .search-route-item:hover,
 .search-route-item:focus-visible {
-  border-color: #2563eb;
+  border-color: var(--ui-accent);
   background: #f8fafc;
   outline: none;
 }
 
 .search-route-item.active {
-  border-color: #2563eb;
-  background: #eff6ff;
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.2);
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  box-shadow: 0 0 0 1px var(--ui-accent-ring);
 }
 
 .search-route-item:disabled {
@@ -204,7 +204,7 @@
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 600;
-  color: #0284c7;
+  color: var(--ui-accent);
 }
 
 .search-route-meta {
@@ -246,9 +246,9 @@
   margin-top: 10px;
   margin-bottom: 8px;
   padding: 10px 12px;
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--ui-accent-border);
   border-radius: 10px;
-  background: #eff6ff;
+  background: var(--ui-accent-soft);
 }
 
 .place-header-top {
@@ -267,28 +267,28 @@
 .place-header-title {
   font-size: 13px;
   font-weight: 700;
-  color: #1e3a8a;
+  color: var(--ui-accent-text);
 }
 
 .place-header-subtitle {
   font-size: 11px;
-  color: #3b82f6;
+  color: var(--ui-accent);
 }
 
 .place-back-btn {
   flex-shrink: 0;
   padding: 3px 9px;
-  border: 1px solid #93c5fd;
+  border: 1px solid var(--ui-accent-border);
   border-radius: 6px;
   background: #ffffff;
-  color: #1d4ed8;
+  color: var(--ui-accent-hover);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .place-back-btn:hover {
-  background: #dbeafe;
+  background: var(--ui-accent-soft);
 }
 
 .radius-chips {
@@ -300,10 +300,10 @@
 
 .radius-chip {
   padding: 3px 9px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--ui-accent-border);
   border-radius: 14px;
   background: #ffffff;
-  color: #1e40af;
+  color: var(--ui-accent-text);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -311,8 +311,8 @@
 }
 
 .radius-chip.selected {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
   color: #ffffff;
 }
 

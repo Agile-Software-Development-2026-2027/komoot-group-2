@@ -7,6 +7,8 @@ import { AuthService } from '../services/auth.service';
 import { GpxExportService } from '../services/gpx-export.service';
 import { GpxService } from '../services/gpx.service';
 import { WaypointPlacementService } from '../services/waypoint-placement.service';
+import { ThemeService } from '../services/theme.service';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 @Component({
   selector: 'app-menu-bar',
   imports: [RouterLink, RouterLinkActive],
@@ -24,6 +26,7 @@ export class MenuBar {
   private readonly waypointPlacement = inject(WaypointPlacementService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly themeService = inject(ThemeService);
 
   // Backed by a signal so zoneless change detection updates immediately from router/capture listeners
   private readonly fileMenuOpen = signal(false);
@@ -34,6 +37,7 @@ export class MenuBar {
     this.fileMenuOpen.set(open);
   }
   // Signals: these change from HTTP callbacks and effects too, not only from DOM events
+  public readonly isThemePopupOpen = signal(false);
   public readonly isLoginOpen = signal(false);
   public readonly isSignInOpen = signal(false);
   public readonly isAccountOpen = signal(false);
@@ -43,6 +47,8 @@ export class MenuBar {
   readonly hasRoute = this.gpxExportService.hasRoute;
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly userEmail = this.authService.userEmail;
+  readonly themes = this.themeService.themes;
+  readonly activeTheme = this.themeService.activeTheme;
 
   constructor() {
     // A protected backend call was rejected (401): ask the user to log in again.
@@ -84,6 +90,7 @@ export class MenuBar {
   public toggleFileMenu(event: MouseEvent): void {
     event.stopPropagation();
     this.closeLoginPopup();
+    this.closeThemePopup();
     this.isFileMenuOpen = !this.isFileMenuOpen;
   }
 
@@ -92,10 +99,34 @@ export class MenuBar {
     this.isFileMenuOpen = false;
   }
 
+  /** Toggle the Appearance / theme customization popup */
+  public toggleThemePopup(event: MouseEvent): void {
+    event.stopPropagation();
+    this.isFileMenuOpen = false;
+    this.closeLoginPopup();
+    this.isThemePopupOpen.update((open) => !open);
+  }
+
+  /** Close the Appearance popup */
+  public closeThemePopup(): void {
+    this.isThemePopupOpen.set(false);
+  }
+
+  /** Apply an interface theme from the palette */
+  public selectInterfaceTheme(themeId: string): void {
+    this.themeService.setTheme(themeId);
+  }
+
+  /** Reset the interface theme to default */
+  public resetInterfaceTheme(): void {
+    this.themeService.reset();
+  }
+
   /** Toggle the user login popup */
   public toggleLoginPopup(event: MouseEvent): void {
     event.stopPropagation();
     this.isFileMenuOpen = false;
+    this.closeThemePopup();
     if (this.isUserPopupOpen()) {
       this.closeLoginPopup();
     } else if (this.isLoggedIn()) {
@@ -134,6 +165,7 @@ export class MenuBar {
     }
     this.isSignInOpen.set(false);
     this.isAccountOpen.set(false);
+    this.closeThemePopup();
     this.authError.set(null);
     this.isLoginOpen.set(true);
   }
@@ -273,6 +305,7 @@ export class MenuBar {
     }
     if (!target || !this.userMenuContainer?.nativeElement.contains(target)) {
       this.closeLoginPopup();
+      this.closeThemePopup();
     }
   }
 
@@ -281,5 +314,6 @@ export class MenuBar {
   public onEscape(): void {
     this.closeFileMenu();
     this.closeLoginPopup();
+    this.closeThemePopup();
   }
 }

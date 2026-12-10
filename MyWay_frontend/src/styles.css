@@ -1,3 +1,16 @@
+:root {
+  --ui-primary: #1f2a44;
+  --ui-primary-surface: #253352;
+  --ui-primary-deep: #1a233a;
+  --ui-brand: #4fc3f7;
+  --ui-accent: #2563eb;
+  --ui-accent-hover: #1d4ed8;
+  --ui-accent-soft: #eff6ff;
+  --ui-accent-border: #bfdbfe;
+  --ui-accent-ring: rgba(37, 99, 235, 0.25);
+  --ui-accent-text: #1e3a8a;
+}
+
 html,
 body {
   margin: 0;
