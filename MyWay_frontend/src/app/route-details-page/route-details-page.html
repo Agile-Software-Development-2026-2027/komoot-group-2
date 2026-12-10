@@ -16,8 +16,11 @@
 
       <div class="details-badges">
         <span class="badge">{{ data.route.category }}</span>
-        <span class="badge">{{ data.route.difficulty }}</span>
+        <span class="badge">{{ difficultyLabel() }}</span>
       </div>
+      @if (difficultyContext(); as context) {
+        <p class="details-publisher">{{ context }}</p>
+      }
 
       <dl class="details-stats">
         <div class="stat">

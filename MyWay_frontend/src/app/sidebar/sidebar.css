@@ -192,6 +192,25 @@
 .difficulty-badge.diff-intermediate { background: #fef3c7; color: #92400e; }
 .difficulty-badge.diff-hard         { background: #fee2e2; color: #991b1b; }
 
+.difficulty-context {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #475569;
+}
+
+.difficulty-guide,
+.difficulty-recommended {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+.difficulty-recommended strong {
+  color: #1e293b;
+  text-transform: capitalize;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

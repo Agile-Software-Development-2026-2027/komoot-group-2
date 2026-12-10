@@ -52,8 +52,10 @@
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
+
   min-width: 140px;
   background: var(--ui-primary-surface);
+
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -76,7 +78,12 @@
   cursor: pointer;
   width: 100%;
   text-align: left;
+  white-space: nowrap;
   transition: background 0.15s, color 0.15s;
+}
+
+.dropdown-item svg {
+  flex-shrink: 0;
 }
 
 .dropdown-item:hover,
@@ -431,7 +438,4 @@ a.menu-btn {
   text-decoration: none;
   color: inherit;
   cursor: pointer;
-}
-.dropdown-subitem {
-  padding-left: 2rem;
 }
