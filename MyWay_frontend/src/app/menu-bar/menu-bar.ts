@@ -8,7 +8,7 @@ import { GpxExportService } from '../services/gpx-export.service';
 import { GpxService } from '../services/gpx.service';
 import { WaypointPlacementService } from '../services/waypoint-placement.service';
 import { ThemeService } from '../services/theme.service';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+
 @Component({
   selector: 'app-menu-bar',
   imports: [RouterLink, RouterLinkActive],
