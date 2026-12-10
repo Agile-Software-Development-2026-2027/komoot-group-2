@@ -440,6 +440,10 @@
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
 }
 
+:host ::ng-deep .komoot-pin.is-outlined .komoot-pin-svg {
+  filter: none;
+}
+
 .photo-lightbox-overlay {
   position: fixed;
   inset: 0;

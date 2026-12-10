@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { API_BASE_URL } from '../config/api.config';
@@ -10,6 +10,7 @@ import { GpxService } from '../services/gpx.service';
 import { WaypointApiService } from '../services/waypoint-api.service';
 import { GpxWaypoint } from '../services/gpx.service';
 import { createWaypointIcon } from '../italy-map/italy-map';
+import { ThemeService } from '../services/theme.service';
 
 const CATEGORY_COLORS: Record<string, string> = {
   hiking: '#10b981',
@@ -33,6 +34,7 @@ export class RouteDetailsPage implements AfterViewInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly gpxService = inject(GpxService);
   private readonly waypointApi = inject(WaypointApiService);
+  private readonly themeService = inject(ThemeService);
   private routeId = 0;
 
   protected readonly isReporting = signal(false);
@@ -49,9 +51,21 @@ export class RouteDetailsPage implements AfterViewInit, OnDestroy {
 
   private map?: L.Map;
   private routeGroup?: L.FeatureGroup;
+  private routePolyline?: L.Polyline;
   private waypointGroup?: L.FeatureGroup;
+  private waypointMarkers: Array<{ wp: GpxWaypoint; marker: L.Marker }> = [];
 
   constructor() {
+    effect(() => {
+      this.themeService.routeColor();
+      untracked(() => this.refreshRouteColor());
+    });
+
+    effect(() => {
+      this.themeService.waypointColor();
+      untracked(() => this.refreshWaypointColors());
+    });
+
     const id = Number(this.activatedRoute.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
       this.error.set('This route does not exist.');
@@ -105,9 +119,10 @@ export class RouteDetailsPage implements AfterViewInit, OnDestroy {
     this.routeGroup = L.featureGroup().addTo(this.map);
 
     const latLngs = data.points.map((p): L.LatLngTuple => [p.latitude, p.longitude]);
-    const color = CATEGORY_COLORS[data.route.category.toLowerCase()] ?? '#10b981';
+    const baseColor = CATEGORY_COLORS[data.route.category.toLowerCase()] ?? '#10b981';
+    const color = this.themeService.resolveRouteColor(baseColor);
 
-    L.polyline(latLngs, { color, weight: 5, opacity: 0.9, lineJoin: 'round' }).addTo(this.routeGroup);
+    this.routePolyline = L.polyline(latLngs, { color, weight: 5, opacity: 0.9, lineJoin: 'round' }).addTo(this.routeGroup);
     L.circleMarker(latLngs[0], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#2e7d32', fillOpacity: 1 })
       .bindTooltip('Start')
       .addTo(this.routeGroup);
@@ -166,6 +181,7 @@ export class RouteDetailsPage implements AfterViewInit, OnDestroy {
   private hideNearbyWaypoints(): void {
     this.waypointGroup?.remove();
     this.waypointGroup = undefined;
+    this.waypointMarkers = [];
     this.nearby.set(null);
     this.selectedWaypoint.set(null);
   }
@@ -174,20 +190,37 @@ export class RouteDetailsPage implements AfterViewInit, OnDestroy {
     if (!this.map) return;
     this.waypointGroup?.remove();
     this.waypointGroup = L.featureGroup().addTo(this.map);
+    this.waypointMarkers = [];
+    const customColor = this.themeService.waypointColor();
 
     for (const wp of list) {
-      L.marker([wp.lat, wp.lon], { icon: createWaypointIcon(wp) })
+      const marker = L.marker([wp.lat, wp.lon], { icon: createWaypointIcon(wp, customColor) })
         .on('click', (e) => {
           L.DomEvent.stopPropagation(e);
           this.selectedWaypoint.set(wp);
         })
         .addTo(this.waypointGroup);
+      this.waypointMarkers.push({ wp, marker });
     }
 
     // Show the route together with its waypoints
     if (list.length > 0 && this.routeGroup) {
       const bounds = this.routeGroup.getBounds().extend(this.waypointGroup.getBounds());
       this.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+    }
+  }
+
+  private refreshRouteColor(): void {
+    const data = this.details();
+    if (!data || !this.routePolyline) return;
+    const baseColor = CATEGORY_COLORS[data.route.category.toLowerCase()] ?? '#10b981';
+    this.routePolyline.setStyle({ color: this.themeService.resolveRouteColor(baseColor) });
+  }
+
+  private refreshWaypointColors(): void {
+    const customColor = this.themeService.waypointColor();
+    for (const { wp, marker } of this.waypointMarkers) {
+      marker.setIcon(createWaypointIcon(wp, customColor));
     }
   }
 

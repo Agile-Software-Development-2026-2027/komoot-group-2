@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { MenuBar } from './menu-bar';
 import { GpxExportService } from '../services/gpx-export.service';
 import { AuthService } from '../services/auth.service';
+import { SidebarService } from '../services/sidebar.service';
 import { ThemeService, DEFAULT_THEME_ID } from '../services/theme.service';
 import { AUTH_ENDPOINTS } from '../config/api.config';
 
@@ -319,6 +320,44 @@ describe('MenuBar', () => {
 
       expect(host.querySelector('.theme-popup')).toBeNull();
       expect(host.querySelector('.login-popup')).toBeTruthy();
+    });
+
+    it('lets the user pick and reset global map route and waypoint colors', () => {
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+
+      const routeCrimson = host.querySelector<HTMLButtonElement>('button[aria-label="Route color Crimson"]')!;
+      const wpViolet = host.querySelector<HTMLButtonElement>('button[aria-label="Waypoint color Violet"]')!;
+      routeCrimson.click();
+      wpViolet.click();
+      fixture.detectChanges();
+
+      expect(themeService.routeColor()?.id).toBe('crimson');
+      expect(themeService.waypointColor()?.id).toBe('violet');
+      expect(routeCrimson.getAttribute('aria-pressed')).toBe('true');
+      expect(wpViolet.getAttribute('aria-pressed')).toBe('true');
+
+      host.querySelector<HTMLButtonElement>('button[aria-label="Default route colors by category"]')!.click();
+      fixture.detectChanges();
+      expect(themeService.routeColor()).toBeNull();
+      expect(themeService.waypointColor()?.id).toBe('violet');
+
+      host.querySelector<HTMLButtonElement>('.theme-reset-btn')!.click();
+      fixture.detectChanges();
+      expect(themeService.waypointColor()).toBeNull();
+      expect(themeService.isDefault()).toBe(true);
+    });
+
+    it('closes the right sidebar when opening the appearance popover', () => {
+      const sidebarService = TestBed.inject(SidebarService);
+      sidebarService.open();
+      expect(sidebarService.isOpen()).toBe(true);
+
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.theme-popup')).toBeTruthy();
+      expect(sidebarService.isOpen()).toBe(false);
     });
   });
 });

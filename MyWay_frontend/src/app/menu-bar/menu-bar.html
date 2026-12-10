@@ -139,6 +139,90 @@
               }
             </div>
           </div>
+
+          <div class="theme-section theme-section-divider">
+            <div class="theme-section-header">
+              <span class="theme-section-label">Map routes</span>
+              <span class="theme-section-value">{{ routeColor()?.label ?? 'Default' }}</span>
+            </div>
+            <div class="map-color-row" role="group" aria-label="Map routes color palette">
+              <button
+                type="button"
+                class="map-swatch-btn map-swatch-default"
+                [class.active]="routeColor() === null"
+                [attr.aria-pressed]="routeColor() === null"
+                aria-label="Default route colors by category"
+                title="Default (by category)"
+                (click)="selectRouteColor(null)">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="5" r="2" />
+                  <circle cx="11" cy="5" r="2" />
+                  <circle cx="5" cy="11" r="2" />
+                  <circle cx="11" cy="11" r="2" />
+                </svg>
+              </button>
+              @for (option of mapColors; track option.id) {
+                <button
+                  type="button"
+                  class="map-swatch-btn"
+                  [style.background-color]="option.color"
+                  [class.active]="routeColor()?.id === option.id"
+                  [attr.aria-pressed]="routeColor()?.id === option.id"
+                  [attr.aria-label]="'Route color ' + option.label"
+                  [title]="option.label"
+                  (click)="selectRouteColor(option.id)">
+                  @if (routeColor()?.id === option.id) {
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"
+                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  }
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="theme-section theme-section-divider">
+            <div class="theme-section-header">
+              <span class="theme-section-label">Map waypoints</span>
+              <span class="theme-section-value">{{ waypointColor()?.label ?? 'Default' }}</span>
+            </div>
+            <div class="map-color-row" role="group" aria-label="Map waypoints color palette">
+              <button
+                type="button"
+                class="map-swatch-btn map-swatch-default"
+                [class.active]="waypointColor() === null"
+                [attr.aria-pressed]="waypointColor() === null"
+                aria-label="Default waypoint colors by category"
+                title="Default (by category)"
+                (click)="selectWaypointColor(null)">
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="5" r="2" />
+                  <circle cx="11" cy="5" r="2" />
+                  <circle cx="5" cy="11" r="2" />
+                  <circle cx="11" cy="11" r="2" />
+                </svg>
+              </button>
+              @for (option of mapColors; track option.id) {
+                <button
+                  type="button"
+                  class="map-swatch-btn"
+                  [style.background-color]="option.color"
+                  [class.active]="waypointColor()?.id === option.id"
+                  [attr.aria-pressed]="waypointColor()?.id === option.id"
+                  [attr.aria-label]="'Waypoint color ' + option.label"
+                  [title]="option.label"
+                  (click)="selectWaypointColor(option.id)">
+                  @if (waypointColor()?.id === option.id) {
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"
+                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  }
+                </button>
+              }
+            </div>
+          </div>
         </div>
       }
     </div>
