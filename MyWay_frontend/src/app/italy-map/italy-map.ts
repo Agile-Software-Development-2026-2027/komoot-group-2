@@ -26,6 +26,7 @@ import { formatDistance, formatDuration } from '../utils/route-stats';
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import { evaluateTrack,evaluatePublicRoute,ALL_DIFFICULTIES,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
+import { elevationGradientPieces } from '../utils/elevation-gradient';
 
 L.Marker.prototype.options.icon = L.icon({
   iconUrl: 'leaflet/marker-icon.png',
@@ -297,6 +298,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private gpxLayerGroup?: L.FeatureGroup;
   /** Visible lines of each rendered GPX track (without the invisible click areas) */
   private readonly trackLines = new Map<GpxTrack, L.Polyline[]>();
+  /** Tracks drawn with the elevation gradient, with the color they had when drawn */
+  private readonly gradientColors = new Map<GpxTrack, string>();
   /** Invisible click areas of each track, hidden together with the track by the filters */
   private readonly trackHitLines = new Map<GpxTrack, L.Polyline[]>();
   /** Small marker on the center of the radius filter */
@@ -641,6 +644,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.forgetWaypoints(this.gpxLayerGroup);
     this.trackLines.clear();
     this.trackHitLines.clear();
+    this.trackHitLines.clear();
 
     // 1. Draw tracks and routes
     for (const track of data.tracks) {
@@ -653,19 +657,19 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       }
       if (!track.difficulty) track.difficulty = calculateDifficulty(track.distanceMeters);
 
-      const lines: L.Polyline[] = [];
+            const lines: L.Polyline[] = [];
       this.trackLines.set(track, lines);
       const hitLines: L.Polyline[] = [];
       this.trackHitLines.set(track, hitLines);
-      for (const seg of track.segments) {
-        if (seg.points.length > 0) {
+
+      for (const seg of track.segments) {               
+          if (seg.points.length > 0) {
           const polyline = L.polyline(seg.points, {
             color: track.color,
             weight: track.weight,
             opacity: 0.85,
             lineJoin: 'round',
           });
-
           const hitPolyline = L.polyline(seg.points, {
             weight: 22,
             opacity: 0,
@@ -676,17 +680,31 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
             this.sidebar.showTrack(track, data.waypoints);
           };
 
-          polyline.on('click', onTrackClick);
-          hitPolyline.on('click', onTrackClick);
+          // With elevations the line is drawn in pieces colored by slope; without them, as one line
+          const gradient = elevationGradientPieces(seg.points, seg.elevations);
+          const pieces = gradient ?? [{ points: seg.points, color: track.color }];
+          if (gradient) this.gradientColors.set(track, track.color);
 
-          polyline.addTo(this.gpxLayerGroup);
+          for (const piece of pieces) {
+            const polyline = L.polyline(piece.points, {
+              color: piece.color,
+              weight: track.weight,
+              opacity: 0.85,
+              lineJoin: 'round',
+            });
+
+          polyline.on('click', onTrackClick);
+            polyline.addTo(this.gpxLayerGroup);
+            lines.push(polyline);
+          }
+
+          hitPolyline.on('click', onTrackClick);
           hitPolyline.addTo(this.gpxLayerGroup);
           hitLines.push(hitPolyline);
-          lines.push(polyline);
         }
       }
     }
-
+                                                
     // 2. Draw waypoints
     for (const wp of data.waypoints) {
       const marker = L.marker([wp.lat, wp.lon], {icon: createWaypointIcon(wp)});
