@@ -2,9 +2,12 @@ import* as L from 'leaflet';
 import type { GpxTrack,GpxWaypoint, RouteDifficulty } from '../services/gpx.service';
 import type { LatLon } from '../services/route-planner.service';
 import { computeElevationStats } from './route-stats';
+import { calculateRouteDifficulty, normalizeRouteCategory } from './route-difficulty';
 import type { RoutePoint, PublishedRoute} from '../services/route-publishing.service';
 /** The data of a public route that the filters use (a published route and a nearby route both have it) */
-export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes'>;
+export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes'> & {
+    category?: string;
+};
 
 export const MAX_ALTITUDE_METERS=8000;
 export const DEFAULT_ROUTE_KM=5;
@@ -160,28 +163,22 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
     return ascentFromElevations(elevations);
  }
 
- function isAbove(value:number|null, limit: number): boolean {
-    return value!== null && value > limit;
- }
- 
-  function computeDifficulty (km: number|null, ascentMt: number|null, hours:number|null ): RouteDifficulty{
-   if(isAbove (km,15)|| isAbove(ascentMt,700)||isAbove(hours,4)){
-    return 'hard';
-   }
-   if(isAbove (km,8)|| isAbove(ascentMt,300)||isAbove(hours,2)){
-    return 'intermediate';
-   }
-   return 'easy';
-  }
   export function trackDifficulty(track:GpxTrack): RouteDifficulty {
-    const km= track.distanceMeters == null ? null: track.distanceMeters/1000;
-    const hours= track.estimatedDurationSeconds == null ? null: track.estimatedDurationSeconds/3600;
-    return computeDifficulty(km,trackAscentMeters(track),hours);
+    return calculateRouteDifficulty(
+      track.distanceMeters,
+      track.category ?? 'hiking',
+      trackAscentMeters(track),
+      track.estimatedDurationSeconds,
+    );
   }
 export function pubRouteDifficulty(route: PublicRouteData, points: RoutePoint[]): RouteDifficulty{
-    const km= route.distanceMeters == null ? null: route.distanceMeters/1000;
-    const hours= route.estimatedTimeInMinutes== null? null: route.estimatedTimeInMinutes/60;
-    return computeDifficulty(km,pubRouteAscentMeters(points),hours);
+    const durationSeconds = route.estimatedTimeInMinutes == null ? null : route.estimatedTimeInMinutes * 60;
+    return calculateRouteDifficulty(
+      route.distanceMeters,
+      normalizeRouteCategory(route.category),
+      pubRouteAscentMeters(points),
+      durationSeconds,
+    );
 }
 // true if difficulty of the route is one of the buttons that are on
 function difficultyMatches(difficulty: RouteDifficulty |undefined, filters: RouteFilters): boolean {
