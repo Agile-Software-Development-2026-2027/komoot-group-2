@@ -324,19 +324,25 @@ export class Sidebar {
       return { value: globalColor?.color ?? DEFAULT_TRACK_STYLE.color, label: globalColor ? `Custom color (${globalColor.label})` : 'Default color' };
     }
 
-    if (globalColor) {
+    if (selected.kind === 'public') {
+      if (globalColor) {
+        return { value: globalColor.color, label: `Custom color (${globalColor.label})` };
+      }
+      const publicCategory = selected.details.route.category.toLowerCase() as RouteCategory;
+      return {
+        value: ROUTE_CATEGORY_CONFIG[publicCategory]?.defaultColor ?? DEFAULT_TRACK_STYLE.color,
+        label: `Color category ${publicCategory}`,
+      };
+    }
+
+    const isGpx = selected.kind === 'gpx';
+    const hasIndividualOverride = isGpx
+      ? Boolean(selected.track.customColorOverride)
+      : Boolean(this.sidebar.plannedDetails().customColorOverride);
+    if (globalColor && !hasIndividualOverride) {
       return { value: globalColor.color, label: `Custom color (${globalColor.label})` };
     }
 
-    if (selected.kind === 'public') {
-    const publicCategory = selected.details.route.category.toLowerCase() as RouteCategory;
-    return {
-      value: ROUTE_CATEGORY_CONFIG[publicCategory]?.defaultColor ?? DEFAULT_TRACK_STYLE.color,
-      label: `Color category ${publicCategory}`,
-    };
-  }
-
-    const isGpx = selected.kind === 'gpx';
     const category = isGpx ? selected.track.category : this.sidebar.plannedDetails().category;
     const value = isGpx
       ? selected.track.color || DEFAULT_TRACK_STYLE.color
@@ -403,14 +409,14 @@ protected openEditTrackModal(): void {
     this.editTrackName.set(track.name || 'GPX Route');
     this.editTrackCategory.set(track.category || 'hiking');
     this.editTrackDifficulty.set(track.difficulty || 'intermediate');
-    this.editTrackColor.set(track.color || ROUTE_CATEGORY_CONFIG[this.editTrackCategory()].defaultColor);
+    this.editTrackColor.set(this.routeColor().value);
     this.editTrackWeight.set(track.weight ?? this.trackStyle().weight);
   } else {
     const details = this.sidebar.plannedDetails();
     this.editTrackName.set(details.name);
     this.editTrackCategory.set(details.category);
     this.editTrackDifficulty.set(details.difficulty);
-    this.editTrackColor.set(details.color);
+    this.editTrackColor.set(this.routeColor().value);
     this.editTrackWeight.set(details.weight);
   }
   this.isEditingTrack.set(true);
@@ -439,6 +445,7 @@ protected saveTrackChanges(): void {
     track.category = this.editTrackCategory();
     track.difficulty = this.editTrackDifficulty();
     track.color = this.editTrackColor();
+    track.customColorOverride = true;
     track.weight = this.editTrackWeight();
     if (track.distanceMeters !== undefined) {
       track.estimatedDurationSeconds = calculateEstimatedDuration(track.distanceMeters, track.category);
@@ -450,6 +457,7 @@ protected saveTrackChanges(): void {
       category: this.editTrackCategory(),
       difficulty: this.editTrackDifficulty(),
       color: this.editTrackColor(),
+      customColorOverride: true,
       weight: this.editTrackWeight(),
     });
   }

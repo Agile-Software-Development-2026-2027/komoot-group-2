@@ -748,8 +748,9 @@
 }
 
 :host ::ng-deep .map-container.placing-waypoint,
-:host ::ng-deep .map-container.placing-waypoint .leaflet-grab {
-  cursor: crosshair;
+:host ::ng-deep .map-container.placing-waypoint .leaflet-grab,
+:host ::ng-deep .map-container.placing-waypoint .leaflet-interactive {
+  cursor: crosshair !important;
 }
 
 :host ::ng-deep .map-container.placing-waypoint .custom-wp-pin .komoot-pin {

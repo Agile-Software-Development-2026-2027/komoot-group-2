@@ -8,6 +8,7 @@ import { FOLDER_ENDPOINTS, ROUTE_ENDPOINTS } from '../config/api.config';
 import { OPEN_METEO_GEOCODING_URL } from '../services/geocoding.service';
 import { SidebarService } from '../services/sidebar.service';
 import { RouteFilterService } from '../services/route-filter.service';
+import { ThemeService } from '../services/theme.service';
 import { RoutePlannerService } from '../services/route-planner.service';
 import { OPEN_METEO_ELEVATION_URL } from '../services/elevation.service';
 import { GpxTrack } from '../services/gpx.service';
@@ -339,6 +340,35 @@ describe('Sidebar', () => {
       expect(sidebar.focusedPublicRoute()?.details.route.id).toBe(42);
       expect(host.querySelector('.route-name')?.textContent).toContain('Posillipo Loop');
     });
+  });
+
+  it('updates "Look on the map" preview when customizing a single route while a global map color is active', () => {
+    const themeService = TestBed.inject(ThemeService);
+    themeService.setRouteColor('crimson');
+
+    const track: GpxTrack = { ...GPX_TRACK, segments: [...GPX_TRACK.segments] };
+    sidebar.showTrack(track);
+    fixture.detectChanges();
+
+    const swatch = () => host.querySelector<HTMLElement>('.track-line-swatch')!;
+    expect(swatch().style.backgroundColor).toBe('rgb(220, 38, 38)'); // Crimson
+
+    const customBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('.btn-primary')).find((b) =>
+      b.textContent?.includes('Custom Route'),
+    )!;
+    customBtn.click();
+    fixture.detectChanges();
+
+    const colorInput = host.querySelector<HTMLInputElement>('input[type="color"]')!;
+    colorInput.value = '#16a34a';
+    colorInput.dispatchEvent(new Event('input'));
+    host.querySelector<HTMLButtonElement>('.btn-modal-save')!.click();
+    fixture.detectChanges();
+
+    expect(swatch().style.backgroundColor).toBe('rgb(22, 163, 74)');
+    expect(host.querySelector('.track-style-label')?.textContent).toContain('Custom color');
+
+    themeService.reset();
   });
 });
 
