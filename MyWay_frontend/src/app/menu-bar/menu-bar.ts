@@ -1,12 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, HostListener, ViewChild, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, ViewChild, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { GpxExportService } from '../services/gpx-export.service';
 import { GpxService } from '../services/gpx.service';
 import { WaypointPlacementService } from '../services/waypoint-placement.service';
 import { SidebarService } from '../services/sidebar.service';
 import { ThemeService } from '../services/theme.service';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+
 @Component({
   selector: 'app-menu-bar',
   imports: [RouterLink, RouterLinkActive],
@@ -15,16 +18,25 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 })
 export class MenuBar {
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('fileMenuContainer') private fileMenuContainer?: ElementRef<HTMLElement>;
+  @ViewChild('userMenuContainer') private userMenuContainer?: ElementRef<HTMLElement>;
 
   private readonly gpxService = inject(GpxService);
   private readonly gpxExportService = inject(GpxExportService);
-  private readonly elementRef = inject(ElementRef);
   private readonly authService = inject(AuthService);
   private readonly waypointPlacement = inject(WaypointPlacementService);
-  private readonly sidebarService = inject(SidebarService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly themeService = inject(ThemeService);
 
-  public isFileMenuOpen = false;
+  // Backed by a signal so zoneless change detection updates immediately from router/capture listeners
+  private readonly fileMenuOpen = signal(false);
+  public get isFileMenuOpen(): boolean {
+    return this.fileMenuOpen();
+  }
+  public set isFileMenuOpen(open: boolean) {
+    this.fileMenuOpen.set(open);
+  }
   // Signals: these change from HTTP callbacks and effects too, not only from DOM events
   public readonly isThemePopupOpen = this.themeService.isAppearanceOpen;
   public readonly isLoginOpen = signal(false);
@@ -48,6 +60,28 @@ export class MenuBar {
       if (this.authService.loginRequested() > 0) {
         untracked(() => this.openLogin());
       }
+    });
+
+    // Close open menus/popups whenever the user navigates to another page
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationStart),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        this.closeFileMenu();
+        this.closeLoginPopup();
+      });
+
+    // Capture-phase listener catches map drags and clicks where Leaflet stops propagation
+    const onOutsidePointerDown = (event: Event): void => {
+      this.closeOutside(event.target as Node | null);
+    };
+    document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    document.addEventListener('mousedown', onOutsidePointerDown, true);
+    this.destroyRef.onDestroy(() => {
+      document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+      document.removeEventListener('mousedown', onOutsidePointerDown, true);
     });
   }
 
@@ -277,11 +311,17 @@ export class MenuBar {
     this.gpxExportService.downloadGpx();
   }
 
-  /** Close menus and popups when clicking outside the component */
+  /** Close each menu/popup when clicking anywhere outside its own container (including other nav items) */
   @HostListener('document:click', ['$event'])
   public onDocumentClick(event: MouseEvent): void {
-    if (!this.elementRef.nativeElement.contains(event.target as Node)) {
+    this.closeOutside(event.target as Node | null);
+  }
+
+  private closeOutside(target: Node | null): void {
+    if (!target || !this.fileMenuContainer?.nativeElement.contains(target)) {
       this.closeFileMenu();
+    }
+    if (!target || !this.userMenuContainer?.nativeElement.contains(target)) {
       this.closeLoginPopup();
       this.closeThemePopup();
     }

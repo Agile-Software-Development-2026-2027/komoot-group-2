@@ -95,6 +95,31 @@ describe('ItalyMap', () => {
     expect(showTrackSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'Loop', distanceMeters: expect.any(Number) }), waypoints);
   });
 
+  it('should compute GPX track difficulty taking its category into account', () => {
+    const cyclingTrack = {
+      name: '12 km ride',
+      category: 'cycling' as const,
+      distanceMeters: 12_000,
+      segments: [{ points: [[45, 7], [45.1, 7.1]] as [number, number][] }],
+    };
+    const walkingTrack = {
+      name: '12 km walk',
+      category: 'walking' as const,
+      distanceMeters: 12_000,
+      segments: [{ points: [[45, 7], [45.1, 7.1]] as [number, number][] }],
+    };
+
+    component.renderGpx({
+      fileName: 'compare.gpx',
+      waypoints: [],
+      tracks: [cyclingTrack, walkingTrack],
+      allCoordinates: [[45, 7], [45.1, 7.1]],
+    });
+
+    expect((cyclingTrack as { difficulty?: string }).difficulty).toBe('easy');
+    expect((walkingTrack as { difficulty?: string }).difficulty).toBe('hard');
+  });
+
   it('should toggle route planning mode with the plan button', async () => {
     const planButton = host.querySelector<HTMLAnchorElement>('a[title="Plan a route"]')!;
 

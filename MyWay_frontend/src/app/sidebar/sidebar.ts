@@ -22,6 +22,12 @@ import {
   TrackStyleHandler,
 } from '../services/track-style-handler.service';
 import { ElevationStats, formatDistance, formatDuration } from '../utils/route-stats';
+import {
+  calculateRouteDifficulty,
+  categoryDifficultyGuide,
+  describeDifficultyForCategory,
+  normalizeRouteDifficulty,
+} from '../utils/route-difficulty';
 import { AuthService } from '../services/auth.service';
 import { GpxExportService, RouteData, TrackPoint } from '../services/gpx-export.service';
 import { RoutePublishingService } from '../services/route-publishing.service';
@@ -220,14 +226,13 @@ export class Sidebar {
 
     if (selected.kind === 'public') {
     const r = selected.details.route;
-    const difficulty = r.difficulty.toLowerCase();
     return {
       isGpx: false,
       isPublicRoute: true,
       publisher: r.publisherUsername,
       name: r.name,
       category: r.category.toLowerCase() as RouteCategory,
-      difficulty: (difficulty === 'medium' ? 'intermediate' : difficulty) as RouteDifficulty,
+      difficulty: normalizeRouteDifficulty(r.difficulty),
       distanceMeters: r.distanceMeters ?? 0,
       durationSeconds: (r.estimatedTimeInMinutes ?? 0) * 60,
     };
@@ -348,6 +353,29 @@ protected readonly editTrackDifficulty = signal<RouteDifficulty>('intermediate')
 protected readonly editTrackColor = signal('#10b981');
 protected readonly editTrackWeight = signal(5);
 
+protected readonly difficultyContext = computed<string | null>(() => {
+  const route = this.summary();
+  if (!route?.category || !route?.difficulty) return null;
+  return describeDifficultyForCategory(route.category, route.difficulty);
+});
+
+protected readonly editCategoryDifficultyGuide = computed(() =>
+  categoryDifficultyGuide(this.editTrackCategory()),
+);
+
+protected readonly editRecommendedDifficulty = computed<RouteDifficulty | null>(() => {
+  const route = this.summary();
+  if (!route) return null;
+  const elevation = this.sidebar.elevation();
+  const ascent = elevation.status === 'ready' ? elevation.stats.ascentMeters : null;
+  const category = this.editTrackCategory();
+  const durationSeconds =
+    category === route.category
+      ? route.durationSeconds
+      : calculateEstimatedDuration(route.distanceMeters, category);
+  return calculateRouteDifficulty(route.distanceMeters, category, ascent, durationSeconds);
+});
+
 protected openEditTrackModal(): void {
   const selected = this.sidebar.selectedRoute();
   if (!selected) return;
@@ -377,6 +405,10 @@ protected closeEditTrackModal(): void {
 protected setTrackCategory(cat: RouteCategory): void {
   this.editTrackCategory.set(cat);
   this.editTrackColor.set(ROUTE_CATEGORY_CONFIG[cat].defaultColor);
+  const recommended = this.editRecommendedDifficulty();
+  if (recommended) {
+    this.editTrackDifficulty.set(recommended);
+  }
 }
 
 protected saveTrackChanges(): void {

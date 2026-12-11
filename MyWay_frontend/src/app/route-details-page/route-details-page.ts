@@ -4,11 +4,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { API_BASE_URL } from '../config/api.config';
 import { RouteDetails, RoutePublishingService } from '../services/route-publishing.service';
+import { describeDifficultyForCategory, normalizeRouteDifficulty } from '../utils/route-difficulty';
 import { formatDistance, formatDuration } from '../utils/route-stats';
 import { AuthService } from '../services/auth.service';
-import { GpxService } from '../services/gpx.service';
+import { GpxService, GpxWaypoint, RouteCategory } from '../services/gpx.service';
 import { WaypointApiService } from '../services/waypoint-api.service';
-import { GpxWaypoint } from '../services/gpx.service';
 import { createWaypointIcon } from '../italy-map/italy-map';
 import { ThemeService } from '../services/theme.service';
 
@@ -230,6 +230,18 @@ export class RouteDetailsPage implements AfterViewInit, OnDestroy {
 
   protected timeText(): string {
     return formatDuration((this.details()?.route.estimatedTimeInMinutes ?? 0) * 60);
+  }
+
+  protected difficultyLabel(): string {
+    const raw = this.details()?.route.difficulty;
+    return raw ? normalizeRouteDifficulty(raw) : '';
+  }
+
+  protected difficultyContext(): string | null {
+    const route = this.details()?.route;
+    if (!route) return null;
+    const category = route.category.toLowerCase() as RouteCategory;
+    return describeDifficultyForCategory(category, normalizeRouteDifficulty(route.difficulty));
   }
 
 protected reportRoute(): void {
