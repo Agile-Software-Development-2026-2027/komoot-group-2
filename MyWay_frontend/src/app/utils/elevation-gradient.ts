@@ -1,8 +1,14 @@
+/**
+ * Splits a track into pieces and gives each one a "level" from its slope (elevation change over distance):
+ * 0 = flat, 1 = steep. The level is then turned into a shade of the color chosen for the route
+ * (light when flat, the color itself when moderate, dark when steep).
+ */
 
 export interface GradientPiece {
   /** Points of the piece, as [lat, lon]; consecutive pieces share their boundary point */
   points: [number, number][];
-  color: string;
+  /** 0 (flat) to 1 (steepest), rounded to a few steps */
+  level: number;
 }
 
 const EARTH_RADIUS_M = 6371000;
@@ -10,15 +16,17 @@ const EARTH_RADIUS_M = 6371000;
 const CHUNK_METERS = 150;
 /** Number of points averaged to smooth the noisy GPS elevations */
 const SMOOTHING_WINDOW = 5;
-/** Slope (in %) at or above which the color is the steepest one */
+/** Slope (in %) at or above which the level is the steepest one */
 const MAX_GRADE_PERCENT = 15;
-/** Colors are rounded to this many steps, so neighbouring stretches merge into one line */
-const COLOR_STEPS = 10;
+/** Levels are rounded to this many steps, so neighbouring stretches merge into one line */
+const LEVEL_STEPS = 10;
+/** How much the flat shade is mixed with white, and the steep shade with black */
+const LIGHTEN = 0.55;
+const DARKEN = 0.45;
 
 type Rgb = [number, number, number];
-const GREEN: Rgb = [16, 185, 129]; // #10b981
-const YELLOW: Rgb = [250, 204, 21]; // #facc15
-const RED: Rgb = [239, 68, 68]; // #ef4444
+const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -32,11 +40,26 @@ function toHex([r, g, b]: Rgb): string {
   return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 
-/** Color for a slope in percent (uphill and downhill count the same): green -> yellow -> red */
-export function gradeColor(gradePercent: number): string {
+function parseHex(hex: string): Rgb | null {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  return match ? [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)] : null;
+}
+
+/** Level (0 to 1) for a slope in percent; uphill and downhill count the same */
+export function slopeLevel(gradePercent: number): number {
   const raw = Math.min(Math.abs(gradePercent) / MAX_GRADE_PERCENT, 1);
-  const t = Math.round(raw * COLOR_STEPS) / COLOR_STEPS;
-  return toHex(t < 0.5 ? mix(GREEN, YELLOW, t * 2) : mix(YELLOW, RED, (t - 0.5) * 2));
+  return Math.round(raw * LEVEL_STEPS) / LEVEL_STEPS;
+}
+
+/** Shade of a '#rrggbb' color for a level: 0 = light, 0.5 = the color itself, 1 = dark */
+export function shadeColor(baseColor: string, level: number): string {
+  const base = parseHex(baseColor);
+  if (!base) return baseColor;
+
+  const t = Math.min(Math.max(level, 0), 1);
+  const light = mix(base, WHITE, LIGHTEN);
+  const dark = mix(base, BLACK, DARKEN);
+  return toHex(t < 0.5 ? mix(light, base, t * 2) : mix(base, dark, (t - 0.5) * 2));
 }
 
 function distanceMeters(a: [number, number], b: [number, number]): number {
@@ -69,8 +92,8 @@ function cleanElevations(elevations: (number | null)[]): number[] | null {
 }
 
 /**
- * Pieces of the track colored by slope, or null when the elevations are missing
- * (the caller then draws the track with its normal color).
+ * Pieces of the track with their slope level, or null when the elevations are missing
+ * (the caller then draws the track with a single color).
  */
 export function elevationGradientPieces(
   points: [number, number][],
@@ -87,13 +110,13 @@ export function elevationGradientPieces(
     covered += distanceMeters(points[i - 1], points[i]);
     if (covered < CHUNK_METERS && i < points.length - 1) continue;
 
-    const color = gradeColor(covered > 0 ? ((ele[i] - ele[start]) / covered) * 100 : 0);
+    const level = slopeLevel(covered > 0 ? ((ele[i] - ele[start]) / covered) * 100 : 0);
     const chunk = points.slice(start, i + 1);
     const last = pieces[pieces.length - 1];
-    if (last && last.color === color) {
-      last.points.push(...chunk.slice(1)); // same color as before: extend the previous line
+    if (last && last.level === level) {
+      last.points.push(...chunk.slice(1)); // same level as before: extend the previous line
     } else {
-      pieces.push({ points: chunk, color });
+      pieces.push({ points: chunk, level });
     }
     start = i;
     covered = 0;
