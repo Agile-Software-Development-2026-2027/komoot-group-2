@@ -31,6 +31,7 @@ export interface PlannedRouteDetails {
   category: RouteCategory;
   difficulty: RouteDifficulty;
   color: string;
+  customColorOverride?: boolean;
   weight: number;
 }
 
@@ -205,6 +206,13 @@ export class SidebarService {
     this.plannedDifficultyOverridden = true;
     this.plannedDetails.set({ ...details });
     this.plannedStyleUpdate.set({ color: details.color, weight: details.weight });
+  }
+
+  clearPlannedCustomColor(): void {
+    const current = this.plannedDetails();
+    if (current.customColorOverride) {
+      this.plannedDetails.set({ ...current, customColorOverride: false });
+    }
   }
 
   clearSelection(): void {

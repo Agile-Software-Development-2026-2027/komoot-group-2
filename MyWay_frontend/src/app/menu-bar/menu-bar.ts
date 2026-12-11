@@ -19,6 +19,7 @@ import { ThemeService } from '../services/theme.service';
 export class MenuBar {
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('fileMenuContainer') private fileMenuContainer?: ElementRef<HTMLElement>;
+  @ViewChild('themeMenuContainer') private themeMenuContainer?: ElementRef<HTMLElement>;
   @ViewChild('userMenuContainer') private userMenuContainer?: ElementRef<HTMLElement>;
 
   private readonly gpxService = inject(GpxService);
@@ -72,6 +73,7 @@ export class MenuBar {
       .subscribe(() => {
         this.closeFileMenu();
         this.closeLoginPopup();
+        this.closeThemePopup();
       });
 
     // Capture-phase listener catches map drags and clicks where Leaflet stops propagation
@@ -324,6 +326,8 @@ export class MenuBar {
     }
     if (!target || !this.userMenuContainer?.nativeElement.contains(target)) {
       this.closeLoginPopup();
+    }
+    if (!target || !this.themeMenuContainer?.nativeElement.contains(target)) {
       this.closeThemePopup();
     }
   }

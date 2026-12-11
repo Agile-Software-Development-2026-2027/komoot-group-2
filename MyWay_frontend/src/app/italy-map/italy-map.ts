@@ -644,9 +644,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         route.points.map((p): L.LatLngTuple => [p.lat, p.lon]),
         { color: activeColor, weight, opacity: 0.85, lineJoin: 'round' },
       ).addTo(this.plannedRouteGroup);
-      // Outside planning mode a click shows the route stats; in planning mode it reaches the map and sets a point
+      // Outside planning/placement/filter-picking mode a click shows the route stats; otherwise it reaches the map
       this.routeLayer.on('click', (e: L.LeafletMouseEvent) => {
-        if (this.planningMode()) return;
+        if (this.planningMode() || this.placement.isPlacing() || this.routeFilter.pickingCenter()) return;
         L.DomEvent.stopPropagation(e);
         this.sidebar.showPlannedRoute(route);
       });
@@ -718,6 +718,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
             interactive: true,
           });
           const onTrackClick = (e: L.LeafletMouseEvent) => {
+            if (this.planningMode() || this.placement.isPlacing() || this.routeFilter.pickingCenter()) return;
             L.DomEvent.stopPropagation(e);
             this.sidebar.showTrack(track, data.waypoints);
           };
@@ -1006,6 +1007,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       })
         .bindTooltip(route.name)
         .on('click', (e) => {
+          if (this.planningMode() || this.placement.isPlacing() || this.routeFilter.pickingCenter()) return;
           L.DomEvent.stopPropagation(e);
           this.openNearbyRoute(route);
         });
@@ -1148,7 +1150,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
   /** Re-applies the active global route color (or category/track defaults) to all routes and start pins. */
   private refreshRouteColors(): void {
+    this.sidebar.clearPlannedCustomColor();
     for (const [track, lines] of this.trackLines) {
+      track.customColorOverride = false;
       const baseColor = track.color || ROUTE_CATEGORY_CONFIG[track.category ?? 'hiking'].defaultColor;
       const color = this.themeService.resolveRouteColor(baseColor);
       this.styleLines(lines, { color });
