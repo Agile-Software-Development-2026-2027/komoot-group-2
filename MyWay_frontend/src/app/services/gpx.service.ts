@@ -36,6 +36,8 @@ export interface GpxTrack {
   category?: RouteCategory;
   difficulty?: RouteDifficulty;
   color?: string;
+  /** True when the user explicitly customized this track's color via "Custom Route" */
+  customColorOverride?: boolean;
   distanceMeters?: number;
   estimatedDurationSeconds?: number;
   weight?: number;

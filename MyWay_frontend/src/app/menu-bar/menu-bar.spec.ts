@@ -295,6 +295,23 @@ describe('MenuBar', () => {
 
       expect(host.querySelector('#login-title')).toBeTruthy();
     });
+
+    it('keeps the login popup open on pointerdown inside it and closes on pointerdown outside', () => {
+      click('.user-btn');
+      fixture.detectChanges();
+
+      const emailInput = host.querySelector<HTMLInputElement>('#login-email')!;
+      emailInput.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      emailInput.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(host.querySelector('.login-popup')).toBeTruthy();
+
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(host.querySelector('.login-popup')).toBeNull();
+    });
   });
 
   describe('appearance theme selector', () => {
@@ -400,6 +417,28 @@ describe('MenuBar', () => {
 
       expect(host.querySelector('.theme-popup')).toBeTruthy();
       expect(sidebarService.isOpen()).toBe(false);
+    });
+
+    it('keeps the appearance popover open on pointerdown inside it and closes on pointerdown outside', () => {
+      host.querySelector<HTMLButtonElement>('.theme-btn')!.click();
+      fixture.detectChanges();
+
+      const forestBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('.theme-option')).find((btn) =>
+        btn.textContent?.includes('Forest'),
+      )!;
+      forestBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      forestBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(host.querySelector('.theme-popup')).toBeTruthy();
+
+      forestBtn.click();
+      fixture.detectChanges();
+      expect(themeService.activeTheme().id).toBe('forest');
+
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.querySelector('.theme-popup')).toBeNull();
     });
   });
 });

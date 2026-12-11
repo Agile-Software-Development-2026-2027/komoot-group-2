@@ -13,6 +13,7 @@ import { RoutePlannerService } from '../services/route-planner.service';
 import { SidebarService } from '../services/sidebar.service';
 import { ThemeService } from '../services/theme.service';
 import { TrackStyleHandler } from '../services/track-style-handler.service';
+import { WaypointPlacementService } from '../services/waypoint-placement.service';
 
 describe('ItalyMap', () => {
   let component: ItalyMap;
@@ -495,6 +496,38 @@ describe('ItalyMap', () => {
       fixture.detectChanges();
 
       expect(component.selectedWaypoint()).toBeNull();
+    });
+
+    it('lets clicks on a GPX route place a waypoint instead of opening the sidebar when placing mode is active', async () => {
+      await fixture.whenStable();
+      const sidebar = TestBed.inject(SidebarService);
+      const placement = TestBed.inject(WaypointPlacementService);
+
+      component.renderGpx({
+        fileName: 'trail.gpx',
+        allCoordinates: [
+          [45.0, 9.0],
+          [45.1, 9.1],
+        ],
+        tracks: [
+          {
+            name: 'Trail',
+            category: 'hiking',
+            segments: [{ points: [[45.0, 9.0], [45.1, 9.1]] }],
+          },
+        ],
+        waypoints: [],
+      });
+
+      placement.start();
+      fixture.detectChanges();
+
+      const trackLines = (component as unknown as { trackLines: Map<unknown, L.Polyline[]> }).trackLines;
+      const renderedLine = Array.from(trackLines.values())[0][0];
+      renderedLine.fire('click', { latlng: L.latLng(45.05, 9.05) });
+      fixture.detectChanges();
+
+      expect(sidebar.isOpen()).toBe(false);
     });
   });
 });
