@@ -686,26 +686,36 @@
   color: #b91c1c;
 }
 /*Filters*/
-.difficulty-filter-row {
-  display: flex;
-  gap: 8px;
+/* inner rectangle that holds all the filters */
+.filters-card {
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
 }
-.difficulty-filter-btn {
-  flex: 1;
-  padding: 7px 4px;
-  border: 1px solid #000000;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #000000;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: capitalize;
-  cursor: pointer;
-  transition: background 0.15s ease;
+/* rows of buttons in the filters panel: centered in the sidebar */
+.category-select-grid.filter-chip-row {
+  justify-content: center;
+  gap: 12px;
 }
-.difficulty-filter-btn.on[data-difficulty='easy']         { background: #2cfa74; }
-.difficulty-filter-btn.on[data-difficulty='intermediate'] { background: #e9c534; }
-.difficulty-filter-btn.on[data-difficulty='hard']         { background: #ea3434; }
+
+/* the categories stay on one line */
+.category-select-grid.filter-chip-row.one-line {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.category-select-grid.filter-chip-row.align-start {
+  justify-content: flex-start;
+}
+.filter-chip-row.one-line .category-select-chip {
+  padding: 6px 8px;
+}
+
+/*color difficulty buttons */
+.category-select-chip.selected[data-difficulty='easy']         { background: rgba(47, 231, 115, 0.45);  border-color: transparent; color: #1e293b; }
+.category-select-chip.selected[data-difficulty='intermediate'] { background: rgba(253, 224, 71, 0.6);  border-color: transparent; color: #1e293b; }
+.category-select-chip.selected[data-difficulty='hard']         { background: rgba(247, 1, 1, 0.5); border-color: transparent; color: #1e293b; }
+
 .filter-slider {
   display: flex;
   align-items: center;
@@ -720,7 +730,7 @@
 }
 
 .filter-track {
-  --thumb: 16px;
+  --thumb: 20px;
   position: relative;
   flex: 1;
 }
@@ -739,45 +749,55 @@
   pointer-events: none;
 }
 
-/* thin line with a black round thumb */
+/* thin rounded bar**/
 .filter-input {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 16px;
+  height: 20px;
   margin: 0;
   background: transparent;
   cursor: pointer;
 }
 
 .filter-input::-webkit-slider-runnable-track {
-  height: 2px;
-  background: #000000;
-  border-radius: 1px;
+  height: 6px;
+  background:  linear-gradient(
+    to right,
+    var(--ui-accent) calc(var(--thumb) / 2 + var(--ratio) * (100% - var(--thumb))),
+    #e2e8f0 0
+  );
+  border-radius: 3px;
 }
 
 .filter-input::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   margin-top: -7px;
-  border: none;
+  box-sizing: border-box;
+  border: 3px solid var(--ui-accent);
   border-radius: 50%;
-  background: #000000;
+  background: #ffffff;
 }
 
 .filter-input::-moz-range-track {
-  height: 2px;
-  background: #000000;
-  border-radius: 1px;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 3px;
 }
-
+.filter-input::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ui-accent);
+}
 .filter-input::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  border: none;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 3px solid var(--ui-accent);
   border-radius: 50%;
-  background: #000000;
+  background: #ffffff;
 }
 
 .filter-link {
@@ -810,4 +830,7 @@
   margin-top: 0;
   padding: 8px 16px;
   font-size: 13px;
+}
+.btn-secondary.filter-reset {
+  margin-top: 28px;
 }

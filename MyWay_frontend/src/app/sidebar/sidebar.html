@@ -201,14 +201,14 @@
      <!-- Filters -->
       <section class="panel-section" aria-labelledby="sidebar-filters-title">
         <h3 id="sidebar-filters-title" class="section-title">Filters</h3>
-
+        <div class="filters-card">
          <!-- Difficulty -->
         <div class="route-subsection">
           <h4 class="subsection-title">Difficulty</h4>
-          <div class="difficulty-filter-row">
+          <div class="category-select-grid filter-chip-row one-line align-start">
             @for (diff of availableRouteDifficulties; track diff) {
-            <button type="button" class="difficulty-filter-btn" [attr.data-difficulty]="diff"
-              [class.on]="filters().difficulties.includes(diff)"
+            <button type="button" class="category-select-chip" [attr.data-difficulty]="diff"
+              [class.selected]="filters().difficulties.includes(diff)"
               [attr.aria-pressed]="filters().difficulties.includes(diff)"
               (click)="routeFilter.toggleDifficulty(diff)">
               {{ diff }}
@@ -222,8 +222,8 @@
           <h4 class="subsection-title">Radius</h4>
           <div class="filter-slider">
             <span class="filter-limit">{{ radiusWindow().min }} km</span>
-                       <div class="filter-track">
-              <span class="filter-value" [style.--ratio]="radiusRatio()">{{ filters().radiusKm }} km</span>
+                       <div class="filter-track" [style.--ratio]="radiusRatio()">
+              <span class="filter-value">{{ filters().radiusKm }} km</span>
               <input
                 type="range"
                 class="filter-input"
@@ -252,8 +252,8 @@
           <h4 class="subsection-title">Time</h4>
           <div class="filter-slider">
             <span class="filter-limit">{{ timeMinLabel() }}</span>
-            <div class="filter-track">
-              <span class="filter-value" [class.inactive]="filters().time === null" [style.--ratio]="timeRatio()">{{ timeLabel() }}</span>
+            <div class="filter-track" [style.--ratio]="timeRatio()">
+              <span class="filter-value" [class.inactive]="filters().time === null">{{ timeLabel() }}</span>
               <input type="range" class="filter-input" aria-label="Maximum time"
                 [min]="timeWindow().min" [max]="timeWindow().max" step="0.5" [value]="timeValue()"
                 (input)="onTimeInput($event)" />
@@ -270,8 +270,8 @@
           <h4 class="subsection-title">Route length</h4>
           <div class="filter-slider">
             <span class="filter-limit">{{ lengthWindow().min }} km</span>
-            <div class="filter-track">
-              <span class="filter-value" [class.inactive]="filters().totKm === null"  [style.--ratio]="lengthRatio()">{{ lengthValue() }} km</span>
+            <div class="filter-track" [style.--ratio]="lengthRatio()">
+              <span class="filter-value" [class.inactive]="filters().totKm === null">{{ lengthValue() }} km</span>
               <input type="range" class="filter-input" aria-label="Maximum route length in km"
                 [min]="lengthWindow().min" [max]="lengthWindow().max" step="1" [value]="lengthValue()"
                 (input)="onLengthInput($event)" />
@@ -287,16 +287,38 @@
           <h4 class="subsection-title">Max altitude</h4>
           <div class="filter-slider">
             <span class="filter-limit">0 m</span>
-            <div class="filter-track">
-              <span class="filter-value" [style.--ratio]="altitudeRatio()">{{ filters().maxAltitude }} m</span>
+            <div class="filter-track" [style.--ratio]="altitudeRatio()">
+              <span class="filter-value">{{ filters().maxAltitude }} m</span>
               <input type="range" class="filter-input" aria-label="Maximum altitude in meters"
                 min="0" [max]="altitudeSteps" step="1" [value]="altitudePosition()"
                 (input)="onAltitudeInput($event)" />
             </div>
             <span class="filter-limit">8000 m</span>
           </div>
+          @if (altitudePosition() < altitudeSteps) {
+          <button type="button" class="filter-link" (click)="clearAltitude()">Clear filter</button>
+          }
         </div>
-        <button type="button" class="btn-secondary" (click)="resetFilters()">Reset all filters</button>
+
+        <!-- Category -->
+        <div class="route-subsection">
+          <h4 class="subsection-title">Category</h4>
+          <div class="category-select-grid filter-chip-row one-line">
+            @for (cat of availableRouteCategories; track cat) {
+            <button type="button" class="category-select-chip"
+              [class.selected]="filters().category === cat"
+              [attr.aria-pressed]="filters().category === cat"
+              (click)="routeFilter.toggleCategory(cat)">
+              {{ cat }}
+            </button>
+            }
+          </div>
+          @if (filters().category !== null) {
+          <button type="button" class="filter-link" (click)="routeFilter.clearCategory()">Clear filter</button>
+          }
+        </div>
+        <button type="button" class="btn-secondary filter-reset" (click)="resetFilters()">Reset all filters</button>
+      </div>
       </section>
     }
   </div>

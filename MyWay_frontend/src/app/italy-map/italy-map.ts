@@ -26,8 +26,8 @@ import { calculateRouteDifficulty } from '../utils/route-difficulty';
 import { computeElevationStats, formatDistance, formatDuration } from '../utils/route-stats';
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
 import { RouteFilterService } from '../services/route-filter.service';
+import { evaluateTrack,evaluatePublicRoute,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
 import { type MapColorOption, ThemeService } from '../services/theme.service';
-import { evaluateTrack,evaluatePublicRoute,ALL_DIFFICULTIES,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
 import { elevationGradientPieces, shadeColor } from '../utils/elevation-gradient';
 
 L.Marker.prototype.options.icon = L.icon({
@@ -412,6 +412,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         if (update) {
           const lines = this.trackLines.get(update.track);
           if (lines) this.styleLines(lines, { color: update.color, weight: update.weight });
+          untracked(() => this.applyFilters(this.routeFilter.filters()));
+
         }
       },
       { injector: this.injector },
@@ -455,7 +457,6 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         this.applyFilters(filters);
         this.applyWaypointFilters(filters);
         this.applyNearbyRouteFilters(filters);
-        this.renderFilterCenter(filters.center, filters.radiusKm);
       },
       { injector: this.injector },
       );
@@ -1016,9 +1017,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   /** Same rules as the tracks: 1-2 filters missed -> faded pin with a message, 3 or more -> hidden. */
   private applyNearbyRouteFilters(filters: RouteFilters): void {
     if (!this.nearbyRouteLayer) return;
-    // Elevation (altitude, ascent for the difficulty) is only in the route details
+    // Elevation (altitude) is only in the route details
     const needsDetails =
-      isAltitudeFilterActive(filters) || filters.difficulties.length < ALL_DIFFICULTIES.length;
+      isAltitudeFilterActive(filters);
 
     for (const route of this.nearbyRoutes) {
       const marker = this.nearbyMarkers.get(route.id);

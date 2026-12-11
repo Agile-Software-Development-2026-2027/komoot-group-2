@@ -1,14 +1,15 @@
 import* as L from 'leaflet';
-import type { GpxTrack,GpxWaypoint, RouteDifficulty } from '../services/gpx.service';
+import type { GpxTrack,GpxWaypoint, RouteDifficulty,RouteCategory } from '../services/gpx.service';
 import type { LatLon } from '../services/route-planner.service';
 import { computeElevationStats } from './route-stats';
-import { calculateRouteDifficulty, normalizeRouteCategory } from './route-difficulty';
+import { calculateRouteDifficulty, normalizeRouteCategory, normalizeRouteDifficulty } from './route-difficulty';
 import type { RoutePoint, PublishedRoute} from '../services/route-publishing.service';
+
+
 /** The data of a public route that the filters use (a published route and a nearby route both have it) */
 export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes'> & {
-    category?: string;
+    category?: string; difficulty?:string;
 };
-
 export const MAX_ALTITUDE_METERS=8000;
 export const DEFAULT_ROUTE_KM=5;
 export const MIN_ROUTE_KM = 1;
@@ -29,6 +30,7 @@ export interface RouteFilters {
     maxAltitude: number;
     totKm: number | null;
     time : number|null; 
+    category: RouteCategory | null;
 }
 export const DEFAULT_ROUTE_FILTERS: RouteFilters ={
 center: null,
@@ -37,6 +39,7 @@ difficulties: [...ALL_DIFFICULTIES],
 maxAltitude: MAX_ALTITUDE_METERS,
 totKm: null,
 time : null,
+category: null,
 };
 
 export interface FilterResult {
@@ -138,13 +141,13 @@ export function pubRouteLengthMatches(route: PublicRouteData, filters: RouteFilt
 function maxElevationTrack (track: GpxTrack): number |null{
  const elevations= track.segments.flatMap((segment) => segment.elevations ?? []);
  const values= elevations.filter((el): el is number => el !== null);
- return values.length>0 ? Math.max(...values) : null;
+ return values.length>0 ? values.reduce((a,b) => Math.max(a,b)) : null;
 }
 //max altitude of public route
 function maxElevationPubRoute (points: RoutePoint[]): number | null {
    const elevations = points.map((p) => p.elevation);
   const values= elevations.filter ((el): el is number => el !== null);
-   return values.length>0 ? Math.max(...values) : null; 
+   return values.length>0 ? values.reduce((a,b) =>Math.max(a,b)) : null; 
 }
 
  function ascentFromElevations (elevations: (number | null)[]): number|null{
@@ -164,6 +167,7 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
  }
 
   export function trackDifficulty(track:GpxTrack): RouteDifficulty {
+    if (track.difficulty) return track.difficulty;
     return calculateRouteDifficulty(
       track.distanceMeters,
       track.category ?? 'hiking',
@@ -172,6 +176,7 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
     );
   }
 export function pubRouteDifficulty(route: PublicRouteData, points: RoutePoint[]): RouteDifficulty{
+    if (route.difficulty) return normalizeRouteDifficulty(route.difficulty);
     const durationSeconds = route.estimatedTimeInMinutes == null ? null : route.estimatedTimeInMinutes * 60;
     return calculateRouteDifficulty(
       route.distanceMeters,
@@ -184,6 +189,10 @@ export function pubRouteDifficulty(route: PublicRouteData, points: RoutePoint[])
 function difficultyMatches(difficulty: RouteDifficulty |undefined, filters: RouteFilters): boolean {
     if(difficulty===undefined) return true;
     return filters.difficulties.includes(difficulty);
+}
+function categoryMatches(category: string | null | undefined, filters: RouteFilters): boolean{
+    if(filters.category === null || !category) return true;
+    return category.toLowerCase() === filters.category;
 }
 //returns true if the filter is active
 export function isAltitudeFilterActive (filters: RouteFilters): boolean {
@@ -217,6 +226,7 @@ function summarize(failed:string[]): FilterResult{
     if (!difficultyMatches(trackDifficulty(track),filters)) failed.push('Difficulty not in the selection');
     if (!trackLengthMatches(track,filters)) failed.push('Outside the selected length');
     if (!trackAltitudeMatches(track,filters)) failed.push('Outside the selected elevation');
+    if (!categoryMatches(track.category,filters))failed.push('Category not in the selection')
     return summarize(failed);
  }
 export function evaluatePublicRoute(route: PublicRouteData, points: RoutePoint[], filters: RouteFilters): FilterResult{
@@ -226,6 +236,7 @@ export function evaluatePublicRoute(route: PublicRouteData, points: RoutePoint[]
     if(!difficultyMatches(pubRouteDifficulty(route,points),filters)) failed.push('Difficulty not in the selection');
     if(!pubRouteLengthMatches(route,filters)) failed.push('Outside the selected length');
     if(!pubRouteAltitudeMatches(points,filters)) failed.push('Outside the selected elevation');
+    if(!categoryMatches(route.category,filters)) failed.push('Category not in the selection')
     return summarize(failed);
 }
 

@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import {ALL_DIFFICULTIES,DEFAULT_ROUTE_FILTERS, MAX_ALTITUDE_METERS,RouteFilters } from '../utils/route-filter';
-import type { RouteDifficulty } from './gpx.service';
+import type { RouteDifficulty, RouteCategory } from './gpx.service';
 import type { LatLon } from './route-planner.service';
 
 @Injectable({
@@ -13,6 +13,7 @@ export class RouteFilterService {
   readonly maxAltitude = signal(DEFAULT_ROUTE_FILTERS.maxAltitude);
   readonly totKm= signal<number|null>(DEFAULT_ROUTE_FILTERS.totKm);
   readonly time= signal<number|null>(DEFAULT_ROUTE_FILTERS.time);
+  readonly category= signal<RouteCategory | null>(DEFAULT_ROUTE_FILTERS.category);
 
   /** All the filters together: the map reads this one */
   readonly filters = computed<RouteFilters>(() => ({
@@ -21,8 +22,8 @@ export class RouteFilterService {
     difficulties: this.difficulties(),
     maxAltitude: this.maxAltitude(),
     totKm: this.totKm(),
-    time: this.time()
-
+    time: this.time(),
+    category: this.category(),
   }));
 
   setCenter(center: LatLon | null): void {
@@ -49,6 +50,14 @@ export class RouteFilterService {
     ? current.filter((d) => d !== difficulty)
     : [...current,difficulty]);
   }
+  // choose a category and click it to turn the filter off
+  toggleCategory(category: RouteCategory): void{
+    this.category.update((current)=> (current === category ? null: category));
+  }
+    // turns the category filter off
+  clearCategory(): void {
+    this.category.set(null);
+  }
   // the altitude is kept between 0 and maximum of the slider
   setMaxAltitude(meters: number): void {
     this.maxAltitude.set(Math.min(Math.max(meters, 0), MAX_ALTITUDE_METERS));
@@ -69,5 +78,6 @@ export class RouteFilterService {
     this.maxAltitude.set(DEFAULT_ROUTE_FILTERS.maxAltitude);
     this.totKm.set(DEFAULT_ROUTE_FILTERS.totKm);
     this.time.set(DEFAULT_ROUTE_FILTERS.time);
+    this.category.set(DEFAULT_ROUTE_FILTERS.category);
   }
 }
