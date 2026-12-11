@@ -11,6 +11,7 @@ import { GpxService, type GpxWaypoint } from '../services/gpx.service';
 import { ITALY_CENTER } from '../services/location.service';
 import { RoutePlannerService } from '../services/route-planner.service';
 import { SidebarService } from '../services/sidebar.service';
+import { ThemeService } from '../services/theme.service';
 import { TrackStyleHandler } from '../services/track-style-handler.service';
 
 describe('ItalyMap', () => {
@@ -393,6 +394,107 @@ describe('ItalyMap', () => {
       http.expectOne((r) => r.url === ROUTE_ENDPOINTS.nearby).flush([routeJson(1)]);
 
       expect(notify).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('global map color customization', () => {
+    let themeService: ThemeService;
+
+    beforeEach(() => {
+      localStorage.clear();
+      themeService = TestBed.inject(ThemeService);
+      themeService.reset();
+    });
+
+    afterEach(() => {
+      themeService.reset();
+      localStorage.clear();
+    });
+
+    it('recolors GPX tracks, nearby route start pins, and waypoints live and restores defaults on reset', async () => {
+      await fixture.whenStable();
+
+      component.renderGpx({
+        fileName: 'trail.gpx',
+        allCoordinates: [
+          [45.0, 9.0],
+          [45.1, 9.1],
+        ],
+        tracks: [
+          {
+            name: 'Trail',
+            category: 'hiking',
+            segments: [{ points: [[45.0, 9.0], [45.1, 9.1]] }],
+          },
+        ],
+        waypoints: [{ lat: 45.0, lon: 9.0, name: 'Spring', categories: ['fountain'], isPublic: false }],
+      });
+      component.renderPublicWaypoints([
+        { id: 99, lat: 45.05, lon: 9.05, name: 'Public Peak', categories: ['peak'], isPublic: true },
+      ]);
+      component.renderNearbyRoutes([
+        {
+          id: 7,
+          name: 'Lake loop',
+          category: 'CYCLING',
+          difficulty: 'EASY',
+          distanceMeters: 5000,
+          estimatedTimeInMinutes: 20,
+          publisherUsername: 'alice',
+          pictureUrl: null,
+          startLatitude: 45.2,
+          startLongitude: 9.2,
+          distanceFromUserKm: 2,
+        },
+      ]);
+
+      themeService.setRouteColor('crimson');
+      themeService.setWaypointColor('violet');
+      fixture.detectChanges();
+
+      const trackLines = (component as unknown as { trackLines: Map<unknown, L.Polyline[]> }).trackLines;
+      const renderedLine = Array.from(trackLines.values())[0][0];
+      expect(renderedLine.options.color).toBe('#dc2626');
+
+      const nearbyMarkers = (component as unknown as { nearbyMarkers: Map<number, L.Marker> }).nearbyMarkers;
+      const startIconHtml = (nearbyMarkers.get(7)!.getIcon() as L.DivIcon).options.html as string;
+      expect(startIconHtml).toContain('fill="#dc2626"');
+
+      const wpMarkers = (
+        component as unknown as { waypointMarkers: Map<GpxWaypoint, { marker: L.Marker }> }
+      ).waypointMarkers;
+      const privateMarker = Array.from(wpMarkers.entries()).find(([wp]) => !wp.isPublic)![1].marker;
+      const publicMarker = Array.from(wpMarkers.entries()).find(([wp]) => wp.isPublic)![1].marker;
+
+      const privateWpHtml = (privateMarker.getIcon() as L.DivIcon).options.html as string;
+      const publicWpHtml = (publicMarker.getIcon() as L.DivIcon).options.html as string;
+      expect(privateWpHtml).toContain('linear-gradient(135deg, #7c3aed, #5b21b6)');
+      expect(privateWpHtml).not.toContain('is-outlined');
+      expect(publicWpHtml).toContain('is-outlined');
+      expect(publicWpHtml).toContain('background: #ffffff; border: 2.5px solid #7c3aed; color: #7c3aed;');
+
+      themeService.reset();
+      fixture.detectChanges();
+
+      expect(renderedLine.options.color).toBe('#10b981');
+      const restoredStartHtml = (nearbyMarkers.get(7)!.getIcon() as L.DivIcon).options.html as string;
+      expect(restoredStartHtml).toContain('fill="#2563eb"');
+      const restoredPrivateHtml = (privateMarker.getIcon() as L.DivIcon).options.html as string;
+      const restoredPublicHtml = (publicMarker.getIcon() as L.DivIcon).options.html as string;
+      expect(restoredPrivateHtml).toContain('#38bdf8');
+      expect(restoredPublicHtml).toContain('#fb923c');
+      expect(restoredPublicHtml).not.toContain('is-outlined');
+    });
+
+    it('closes the waypoint details panel when the appearance popover opens', async () => {
+      await fixture.whenStable();
+      component.openWaypointDetails({ lat: 45.0, lon: 9.0, name: 'Spring', isPublic: false });
+      expect(component.selectedWaypoint()).not.toBeNull();
+
+      themeService.isAppearanceOpen.set(true);
+      fixture.detectChanges();
+
+      expect(component.selectedWaypoint()).toBeNull();
     });
   });
 });

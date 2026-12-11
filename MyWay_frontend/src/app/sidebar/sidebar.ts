@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ROUTE_CATEGORY_CONFIG, calculateEstimatedDuration } from '../italy-map/italy-map';
 import { GpxService, GpxTrack, GpxTrackSegment, ParsedGpx, RouteCategory, RouteDifficulty } from '../services/gpx.service';
 import { SidebarService } from '../services/sidebar.service';
+import { ThemeService } from '../services/theme.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import {  INITIAL_RADIUS_SLIDE_MAX_KM,
   INITIAL_TIME_SLIDE_MAX_HOUR,
@@ -89,6 +90,7 @@ function formatHours(hours: number): string {
 })
 export class Sidebar {
   protected readonly sidebar = inject(SidebarService);
+  private readonly themeService = inject(ThemeService);
   private readonly trackStyleHandler = inject(TrackStyleHandler);
   private readonly savedRoutesService = inject(SavedRoutesService);
   private readonly authService = inject(AuthService);
@@ -299,8 +301,13 @@ export class Sidebar {
    */
   protected routeColor(): RouteColor {
     const selected = this.sidebar.selectedRoute();
+    const globalColor = this.themeService.routeColor();
     if (!selected) {
-      return { value: DEFAULT_TRACK_STYLE.color, label: 'Default color' };
+      return { value: globalColor?.color ?? DEFAULT_TRACK_STYLE.color, label: globalColor ? `Custom color (${globalColor.label})` : 'Default color' };
+    }
+
+    if (globalColor) {
+      return { value: globalColor.color, label: `Custom color (${globalColor.label})` };
     }
 
     if (selected.kind === 'public') {

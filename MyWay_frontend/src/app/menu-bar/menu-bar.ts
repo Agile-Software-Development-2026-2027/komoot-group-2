@@ -7,6 +7,7 @@ import { AuthService } from '../services/auth.service';
 import { GpxExportService } from '../services/gpx-export.service';
 import { GpxService } from '../services/gpx.service';
 import { WaypointPlacementService } from '../services/waypoint-placement.service';
+import { SidebarService } from '../services/sidebar.service';
 import { ThemeService } from '../services/theme.service';
 
 @Component({
@@ -24,6 +25,7 @@ export class MenuBar {
   private readonly gpxExportService = inject(GpxExportService);
   private readonly authService = inject(AuthService);
   private readonly waypointPlacement = inject(WaypointPlacementService);
+  private readonly sidebarService = inject(SidebarService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly themeService = inject(ThemeService);
@@ -37,7 +39,7 @@ export class MenuBar {
     this.fileMenuOpen.set(open);
   }
   // Signals: these change from HTTP callbacks and effects too, not only from DOM events
-  public readonly isThemePopupOpen = signal(false);
+  public readonly isThemePopupOpen = this.themeService.isAppearanceOpen;
   public readonly isLoginOpen = signal(false);
   public readonly isSignInOpen = signal(false);
   public readonly isAccountOpen = signal(false);
@@ -49,6 +51,9 @@ export class MenuBar {
   readonly userEmail = this.authService.userEmail;
   readonly themes = this.themeService.themes;
   readonly activeTheme = this.themeService.activeTheme;
+  readonly mapColors = this.themeService.mapColors;
+  readonly routeColor = this.themeService.routeColor;
+  readonly waypointColor = this.themeService.waypointColor;
 
   constructor() {
     // A protected backend call was rejected (401): ask the user to log in again.
@@ -104,7 +109,11 @@ export class MenuBar {
     event.stopPropagation();
     this.isFileMenuOpen = false;
     this.closeLoginPopup();
-    this.isThemePopupOpen.update((open) => !open);
+    const nextOpen = !this.isThemePopupOpen();
+    this.isThemePopupOpen.set(nextOpen);
+    if (nextOpen) {
+      this.sidebarService.close();
+    }
   }
 
   /** Close the Appearance popup */
@@ -117,7 +126,17 @@ export class MenuBar {
     this.themeService.setTheme(themeId);
   }
 
-  /** Reset the interface theme to default */
+  /** Apply a global map route color (null restores category defaults) */
+  public selectRouteColor(colorId: string | null): void {
+    this.themeService.setRouteColor(colorId);
+  }
+
+  /** Apply a global map waypoint color (null restores category defaults) */
+  public selectWaypointColor(colorId: string | null): void {
+    this.themeService.setWaypointColor(colorId);
+  }
+
+  /** Reset interface, route, and waypoint colors to defaults */
   public resetInterfaceTheme(): void {
     this.themeService.reset();
   }

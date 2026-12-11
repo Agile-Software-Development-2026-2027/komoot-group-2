@@ -110,8 +110,26 @@ export const INTERFACE_THEMES: readonly InterfaceTheme[] = [
   },
 ];
 
+export interface MapColorOption {
+  id: string;
+  label: string;
+  color: string;
+  gradientEnd: string;
+}
+
+export const MAP_COLOR_OPTIONS: readonly MapColorOption[] = [
+  { id: 'crimson', label: 'Crimson', color: '#dc2626', gradientEnd: '#991b1b' },
+  { id: 'cobalt', label: 'Cobalt', color: '#2563eb', gradientEnd: '#1d4ed8' },
+  { id: 'emerald', label: 'Emerald', color: '#059669', gradientEnd: '#047857' },
+  { id: 'amber', label: 'Amber', color: '#d97706', gradientEnd: '#b45309' },
+  { id: 'violet', label: 'Violet', color: '#7c3aed', gradientEnd: '#5b21b6' },
+  { id: 'magenta', label: 'Magenta', color: '#db2777', gradientEnd: '#9d174d' },
+];
+
 export const DEFAULT_THEME_ID = INTERFACE_THEMES[0].id;
 export const THEME_STORAGE_KEY = 'myway.interfaceTheme';
+export const ROUTE_COLOR_STORAGE_KEY = 'myway.mapRouteColor';
+export const WAYPOINT_COLOR_STORAGE_KEY = 'myway.mapWaypointColor';
 
 @Injectable({
   providedIn: 'root',
@@ -120,12 +138,21 @@ export class ThemeService {
   private readonly document = inject(DOCUMENT);
 
   readonly themes = INTERFACE_THEMES;
+  readonly mapColors = MAP_COLOR_OPTIONS;
   readonly activeTheme = signal<InterfaceTheme>(INTERFACE_THEMES[0]);
+  /** null = default colors (per route category) */
+  readonly routeColor = signal<MapColorOption | null>(null);
+  /** null = default colors (per waypoint category / public status) */
+  readonly waypointColor = signal<MapColorOption | null>(null);
+  /** True while the Appearance popover in the menu bar is open */
+  readonly isAppearanceOpen = signal(false);
 
   constructor() {
     const saved = this.loadSavedTheme();
     this.activeTheme.set(saved);
     this.applyToRoot(saved);
+    this.routeColor.set(this.loadSavedMapColor(ROUTE_COLOR_STORAGE_KEY));
+    this.waypointColor.set(this.loadSavedMapColor(WAYPOINT_COLOR_STORAGE_KEY));
   }
 
   public setTheme(themeId: string): void {
@@ -133,15 +160,49 @@ export class ThemeService {
     if (!theme) return;
     this.activeTheme.set(theme);
     this.applyToRoot(theme);
-    this.persistThemeId(theme.id);
+    this.persistValue(THEME_STORAGE_KEY, theme.id);
+  }
+
+  public setRouteColor(colorId: string | null): void {
+    if (colorId === null) {
+      this.routeColor.set(null);
+      this.removeValue(ROUTE_COLOR_STORAGE_KEY);
+      return;
+    }
+    const option = MAP_COLOR_OPTIONS.find((c) => c.id === colorId);
+    if (!option) return;
+    this.routeColor.set(option);
+    this.persistValue(ROUTE_COLOR_STORAGE_KEY, option.id);
+  }
+
+  public setWaypointColor(colorId: string | null): void {
+    if (colorId === null) {
+      this.waypointColor.set(null);
+      this.removeValue(WAYPOINT_COLOR_STORAGE_KEY);
+      return;
+    }
+    const option = MAP_COLOR_OPTIONS.find((c) => c.id === colorId);
+    if (!option) return;
+    this.waypointColor.set(option);
+    this.persistValue(WAYPOINT_COLOR_STORAGE_KEY, option.id);
+  }
+
+  public resolveRouteColor(fallback: string): string {
+    return this.routeColor()?.color ?? fallback;
   }
 
   public reset(): void {
     this.setTheme(DEFAULT_THEME_ID);
+    this.setRouteColor(null);
+    this.setWaypointColor(null);
   }
 
   public isDefault(): boolean {
-    return this.activeTheme().id === DEFAULT_THEME_ID;
+    return (
+      this.activeTheme().id === DEFAULT_THEME_ID &&
+      this.routeColor() === null &&
+      this.waypointColor() === null
+    );
   }
 
   private applyToRoot(theme: InterfaceTheme): void {
@@ -171,9 +232,29 @@ export class ThemeService {
     return INTERFACE_THEMES[0];
   }
 
-  private persistThemeId(themeId: string): void {
+  private loadSavedMapColor(storageKey: string): MapColorOption | null {
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, themeId);
+      const storedId = localStorage.getItem(storageKey);
+      if (storedId) {
+        return MAP_COLOR_OPTIONS.find((c) => c.id === storedId) ?? null;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return null;
+  }
+
+  private persistValue(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  private removeValue(key: string): void {
+    try {
+      localStorage.removeItem(key);
     } catch {
       // Ignore storage write errors
     }
