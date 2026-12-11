@@ -2,15 +2,14 @@ import* as L from 'leaflet';
 import type { GpxTrack,GpxWaypoint, RouteDifficulty,RouteCategory } from '../services/gpx.service';
 import type { LatLon } from '../services/route-planner.service';
 import { computeElevationStats } from './route-stats';
-import { calculateRouteDifficulty, normalizeRouteCategory } from './route-difficulty';
+import { calculateRouteDifficulty, normalizeRouteCategory, normalizeRouteDifficulty } from './route-difficulty';
 import type { RoutePoint, PublishedRoute} from '../services/route-publishing.service';
-import { ROUTE_CATEGORY_CONFIG } from '../italy-map/italy-map';
+
+
 /** The data of a public route that the filters use (a published route and a nearby route both have it) */
 export type PublicRouteData = Pick<PublishedRoute, 'distanceMeters' | 'estimatedTimeInMinutes'> & {
-    category?: string;
+    category?: string; difficulty?:string;
 };
-
-
 export const MAX_ALTITUDE_METERS=8000;
 export const DEFAULT_ROUTE_KM=5;
 export const MIN_ROUTE_KM = 1;
@@ -142,13 +141,13 @@ export function pubRouteLengthMatches(route: PublicRouteData, filters: RouteFilt
 function maxElevationTrack (track: GpxTrack): number |null{
  const elevations= track.segments.flatMap((segment) => segment.elevations ?? []);
  const values= elevations.filter((el): el is number => el !== null);
- return values.length>0 ? Math.max(...values) : null;
+ return values.length>0 ? values.reduce((a,b) => Math.max(a,b)) : null;
 }
 //max altitude of public route
 function maxElevationPubRoute (points: RoutePoint[]): number | null {
    const elevations = points.map((p) => p.elevation);
   const values= elevations.filter ((el): el is number => el !== null);
-   return values.length>0 ? Math.max(...values) : null; 
+   return values.length>0 ? values.reduce((a,b) =>Math.max(a,b)) : null; 
 }
 
  function ascentFromElevations (elevations: (number | null)[]): number|null{
@@ -168,6 +167,7 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
  }
 
   export function trackDifficulty(track:GpxTrack): RouteDifficulty {
+    if (track.difficulty) return track.difficulty;
     return calculateRouteDifficulty(
       track.distanceMeters,
       track.category ?? 'hiking',
@@ -176,6 +176,7 @@ function maxElevationPubRoute (points: RoutePoint[]): number | null {
     );
   }
 export function pubRouteDifficulty(route: PublicRouteData, points: RoutePoint[]): RouteDifficulty{
+    if (route.difficulty) return normalizeRouteDifficulty(route.difficulty);
     const durationSeconds = route.estimatedTimeInMinutes == null ? null : route.estimatedTimeInMinutes * 60;
     return calculateRouteDifficulty(
       route.distanceMeters,

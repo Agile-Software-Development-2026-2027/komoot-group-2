@@ -124,6 +124,45 @@ describe('evaluateTrack', () => {
     expect(evaluateTrack(track, filters({ category: 'hiking' })).failed).toEqual(['Category not in the selection']);
     expect(evaluateTrack(track, filters({ category: 'cycling' })).failed).toEqual([]);
   });
+    it('calculates the difficulty from the category of the track', () => {
+    // 12 km: hard for walking (limit 10 km), easy for cycling (limit 25 km)
+    const walking = makeTrack(NEAR_LAT, { category: 'walking', distanceMeters: 12000 });
+    const cycling = makeTrack(NEAR_LAT, { category: 'cycling', distanceMeters: 12000 });
+    const onlyHard = filters({ difficulties: ['hard'] });
+    expect(evaluateTrack(walking, onlyHard).failed).toEqual([]);
+    expect(evaluateTrack(cycling, onlyHard).failed).toEqual(['Difficulty not in the selection']);
+  });
+
+  it('makes a route harder when it takes a long time', () => {
+    // 3 km is easy, but 5 hours is over the hiking limit (4 h)
+    const track = makeTrack(NEAR_LAT, { distanceMeters: 3000, estimatedDurationSeconds: 18000 });
+    expect(evaluateTrack(track, filters({ difficulties: ['easy', 'intermediate'] })).failed).toEqual([
+      'Difficulty not in the selection',
+    ]);
+  });
+
+  it('uses the difficulty chosen for the track when there is one', () => {
+    // by distance it would be easy, but the user set it to hard
+    const track = makeTrack(NEAR_LAT, { difficulty: 'hard' });
+    expect(evaluateTrack(track, filters({ difficulties: ['easy'] })).failed).toEqual([
+      'Difficulty not in the selection',
+    ]);
+  });
+
+  it('is near when difficulty and category both miss, hidden with a third miss', () => {
+    const track = makeTrack(NEAR_LAT, { category: 'cycling', difficulty: 'hard' });
+    const two = evaluateTrack(track, filters({ difficulties: ['easy'], category: 'hiking' }));
+    expect(two.visibility).toBe('near');
+    expect(two.failed).toEqual(['Difficulty not in the selection', 'Category not in the selection']);
+
+    const three = evaluateTrack(track, filters({ difficulties: ['easy'], category: 'hiking', totKm: 2 }));
+    expect(three.visibility).toBe('hidden');
+  });
+
+  it('keeps a track without category when a category is chosen', () => {
+    expect(evaluateTrack(makeTrack(), filters({ category: 'cycling' })).failed).toEqual([]);
+  });
+
 });
 
 // ---------- public routes ----------
@@ -156,6 +195,24 @@ describe('evaluatePublicRoute', () => {
       'Category not in the selection',
     ]);
   });
+    it('uses the difficulty calculated by the backend', () => {
+    const hard = makePublicRoute({ difficulty: 'HARD' });
+    const medium = makePublicRoute({ difficulty: 'MEDIUM' });
+    expect(evaluatePublicRoute(hard, makePoints(NEAR_LAT), filters({ difficulties: ['easy'] })).failed).toEqual([
+      'Difficulty not in the selection',
+    ]);
+    // MEDIUM is the backend name of "intermediate"
+    expect(evaluatePublicRoute(medium, makePoints(NEAR_LAT), filters({ difficulties: ['intermediate'] })).failed).toEqual([]);
+  });
+
+  it('calculates the difficulty when the backend does not send it', () => {
+    // 20 km hiking is over the hard limit (15 km)
+    const route = { distanceMeters: 20000, estimatedTimeInMinutes: 60, category: 'HIKING' };
+    expect(evaluatePublicRoute(route, makePoints(NEAR_LAT), filters({ difficulties: ['easy'] })).failed).toEqual([
+      'Difficulty not in the selection',
+    ]);
+  });
+
 });
 
 // ---------- waypoints ----------
