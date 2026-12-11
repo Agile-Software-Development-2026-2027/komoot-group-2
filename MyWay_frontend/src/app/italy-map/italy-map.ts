@@ -27,6 +27,7 @@ import { computeElevationStats, formatDistance, formatDuration } from '../utils/
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import { evaluateTrack,evaluatePublicRoute,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
+import { elevationGradientPieces, shadeColor } from '../utils/elevation-gradient';
 
 L.Marker.prototype.options.icon = L.icon({
   iconUrl: 'leaflet/marker-icon.png',
@@ -292,6 +293,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private gpxLayerGroup?: L.FeatureGroup;
   /** Visible lines of each rendered GPX track (without the invisible click areas) */
   private readonly trackLines = new Map<GpxTrack, L.Polyline[]>();
+   /** Slope level (0 to 1) of the lines drawn in shades, to recolor them when the track color changes */
+  private readonly lineLevels = new WeakMap<L.Polyline, number>();
   /** Invisible click areas of each track, hidden together with the track by the filters */
   private readonly trackHitLines = new Map<GpxTrack, L.Polyline[]>();
   /** Small marker on the center of the radius filter */
@@ -403,9 +406,10 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     // Style of the planned route, set from "Custom Route" in the sidebar
     effect(
       () => {
-        const update = this.sidebar.plannedStyleUpdate();
+               const update = this.sidebar.trackColorUpdate();
         if (update) {
-          this.routeLayer?.setStyle({ color: update.color, weight: update.weight });
+          const lines = this.trackLines.get(update.track);
+          if (lines) this.styleLines(lines, { color: update.color, weight: update.weight });
         }
       },
       { injector: this.injector },
@@ -474,7 +478,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
       for (const [track, lines] of this.trackLines) {
         if (changes.color) track.color = changes.color; // keep the sidebar in sync with the map
-        lines.forEach((line) => line.setStyle(changes)); // not the wide invisible click areas
+        this.styleLines(lines, changes); // not the wide invisible click areas
       }
       this.routeLayer?.setStyle(changes);
     });
@@ -622,6 +626,17 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     }
   }
 
+    /** Applies a color and/or thickness to the lines of a track, keeping the elevation shades */
+  private styleLines(lines: L.Polyline[], style: L.PathOptions): void {
+    for (const line of lines) {
+      const level = this.lineLevels.get(line);
+      if (style.color !== undefined && level !== undefined) {
+        line.setStyle({ ...style, color: shadeColor(style.color, level) });
+      } else {
+        line.setStyle(style);
+      }
+    }
+  }
   /**
    * Renders parsed GPX tracks and waypoints on the Leaflet map.
    */
@@ -635,6 +650,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     }
     this.forgetWaypoints(this.gpxLayerGroup);
     this.trackLines.clear();
+    this.trackHitLines.clear();
     this.trackHitLines.clear();
 
     // 1. Draw tracks and routes
@@ -656,19 +672,13 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         );
       }
 
-      const lines: L.Polyline[] = [];
+            const lines: L.Polyline[] = [];
       this.trackLines.set(track, lines);
       const hitLines: L.Polyline[] = [];
       this.trackHitLines.set(track, hitLines);
-      for (const seg of track.segments) {
-        if (seg.points.length > 0) {
-          const polyline = L.polyline(seg.points, {
-            color: track.color,
-            weight: track.weight,
-            opacity: 0.85,
-            lineJoin: 'round',
-          });
 
+            for (const seg of track.segments) {
+        if (seg.points.length > 0) {
           const hitPolyline = L.polyline(seg.points, {
             weight: 22,
             opacity: 0,
@@ -679,17 +689,31 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
             this.sidebar.showTrack(track, data.waypoints);
           };
 
-          polyline.on('click', onTrackClick);
-          hitPolyline.on('click', onTrackClick);
+          // With elevations the line is drawn in pieces, each a shade of the track color by slope;
+          // without them, as one line
+          const pieces: { points: [number, number][]; level?: number }[] =
+            elevationGradientPieces(seg.points, seg.elevations) ?? [{ points: seg.points }];
 
-          polyline.addTo(this.gpxLayerGroup);
+          for (const piece of pieces) {
+            const polyline = L.polyline(piece.points, {
+              color: piece.level === undefined ? track.color : shadeColor(track.color, piece.level),
+              weight: track.weight,
+              opacity: 0.85,
+              lineJoin: 'round',
+            });
+            if (piece.level !== undefined) this.lineLevels.set(polyline, piece.level);
+            polyline.on('click', onTrackClick);
+            polyline.addTo(this.gpxLayerGroup);
+            lines.push(polyline);
+          }
+
+          hitPolyline.on('click', onTrackClick);
           hitPolyline.addTo(this.gpxLayerGroup);
           hitLines.push(hitPolyline);
-          lines.push(polyline);
         }
       }
     }
-
+                                                
     // 2. Draw waypoints
     for (const wp of data.waypoints) {
       const marker = L.marker([wp.lat, wp.lon], {icon: createWaypointIcon(wp)});
