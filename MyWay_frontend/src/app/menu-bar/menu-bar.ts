@@ -25,6 +25,7 @@ export class MenuBar {
   private readonly gpxExportService = inject(GpxExportService);
   private readonly authService = inject(AuthService);
   private readonly waypointPlacement = inject(WaypointPlacementService);
+  private readonly sidebarService = inject(SidebarService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly themeService = inject(ThemeService);
