@@ -27,6 +27,7 @@ import { computeElevationStats, formatDistance, formatDuration } from '../utils/
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
 import { RouteFilterService } from '../services/route-filter.service';
 import { evaluateTrack,evaluatePublicRoute,isAltitudeFilterActive,matchWaypoint ,type RouteFilters } from '../utils/route-filter';
+import { type MapColorOption, ThemeService } from '../services/theme.service';
 import { elevationGradientPieces, shadeColor } from '../utils/elevation-gradient';
 
 L.Marker.prototype.options.icon = L.icon({
@@ -144,17 +145,27 @@ const DEFAULT_STYLE = {
 };
 const PUBLIC_BG_GRADIENT = 'linear-gradient(135deg, #fb923c, #ea580c)'; //color: orange
 
-export function createWaypointIcon(wp: GpxWaypoint): L.DivIcon {
+export function createWaypointIcon(wp: GpxWaypoint, customColor?: MapColorOption | null): L.DivIcon {
   const primaryCat = wp.categories && wp.categories.length > 0 ? wp.categories[0] : null;
   const baseStyle = primaryCat ? CATEGORY_STYLES[primaryCat] : DEFAULT_STYLE;
-  // Public waypoints keep the same structure but are orange
-  const style = wp.isPublic ? { ...baseStyle, bgGradient: PUBLIC_BG_GRADIENT } : baseStyle;
-  const background = style.bgGradient;
+  const isCustomOutlined = Boolean(customColor && wp.isPublic);
+
+  let pinStyle: string;
+  if (isCustomOutlined && customColor) {
+    pinStyle = `background: #ffffff; border: 2.5px solid ${customColor.color}; color: ${customColor.color}; box-sizing: border-box;`;
+  } else if (customColor) {
+    pinStyle = `background: linear-gradient(135deg, ${customColor.color}, ${customColor.gradientEnd});`;
+  } else {
+    const defaultBackground = wp.isPublic ? PUBLIC_BG_GRADIENT : baseStyle.bgGradient;
+    pinStyle = `background: ${defaultBackground};`;
+  }
+
+  const classes = `komoot-pin${wp.isPublic ? ' is-public' : ''}${isCustomOutlined ? ' is-outlined' : ''}`;
   return L.divIcon({
     className: 'custom-wp-pin',
     html: `
-      <div class="komoot-pin${wp.isPublic ? ' is-public' : ''}" style="background: ${background};" title="${wp.name || style.label}">
-        <span class="komoot-pin-svg">${style.svg}</span>
+      <div class="${classes}" style="${pinStyle}" title="${wp.name || baseStyle.label}">
+        <span class="komoot-pin-svg">${baseStyle.svg}</span>
       </div>
     `,
     iconSize: [32, 32],
@@ -251,6 +262,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private readonly routeFilter = inject(RouteFilterService);
   protected readonly routePlanner = inject(RoutePlannerService);
   private readonly routePublishing = inject(RoutePublishingService);
+  private readonly themeService = inject(ThemeService);
 
   /** When active, clicks on the map set the start and destination of a route */
   public readonly planningMode = signal(false);
@@ -288,6 +300,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
   /** Full line of the public route the user clicked on */
   private publicRouteLayer?: L.FeatureGroup;
+  private publicRouteLine?: L.Polyline;
+  private publicRouteStartMarker?: L.Marker;
+  private publicRouteCategory?: RouteCategory;
   private publicRouteRequest?: Subscription;
 
   private gpxLayerGroup?: L.FeatureGroup;
@@ -385,7 +400,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
     effect(
       () => {
-        if (this.sidebar.isOpen()) {
+        if (this.sidebar.isOpen() || this.themeService.isAppearanceOpen()) {
           untracked(() => this.closeWaypointDetails());
         }
       },
@@ -396,8 +411,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         const update = this.sidebar.trackColorUpdate();
         if (update) {
           const lines = this.trackLines.get(update.track);
-          lines?.forEach((line) => line.setStyle({ color: update.color, weight: update.weight }));
+          if (lines) this.styleLines(lines, { color: update.color, weight: update.weight });
           untracked(() => this.applyFilters(this.routeFilter.filters()));
+
         }
       },
       { injector: this.injector },
@@ -406,10 +422,9 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     // Style of the planned route, set from "Custom Route" in the sidebar
     effect(
       () => {
-               const update = this.sidebar.trackColorUpdate();
+        const update = this.sidebar.plannedStyleUpdate();
         if (update) {
-          const lines = this.trackLines.get(update.track);
-          if (lines) this.styleLines(lines, { color: update.color, weight: update.weight });
+          this.routeLayer?.setStyle({ color: update.color, weight: update.weight });
         }
       },
       { injector: this.injector },
@@ -469,6 +484,23 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     void this.loadNearbyWaypoints();
     this.watchCameraIdle();
 
+    // Update map markers and routes live when the user picks global map colors from Appearance
+    effect(
+      () => {
+        this.themeService.waypointColor();
+        untracked(() => this.refreshWaypointColors());
+      },
+      { injector: this.injector },
+    );
+
+    effect(
+      () => {
+        this.themeService.routeColor();
+        untracked(() => this.refreshRouteColors());
+      },
+      { injector: this.injector },
+    );
+
     // Update the tracks when the user changes color or thickness ("Custom Route" in the sidebar).
     // Only what changed is applied, so a new thickness keeps each GPX track's category color.
     this.styleSubscription = this.trackStyleHandler.style$.pipe(pairwise()).subscribe(([previous, style]) => {
@@ -500,7 +532,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     if (!this.map) return;
     if (!this.ghostMarker) {
       this.ghostMarker = L.marker(e.latlng, {
-        icon: createWaypointIcon({ lat: e.latlng.lat, lon: e.latlng.lng, isPublic: false }),
+        icon: this.waypointIcon({ lat: e.latlng.lat, lon: e.latlng.lng, isPublic: false }),
         interactive: false, // clicks go through to the map
         keyboard: false,
         opacity: 0.85,
@@ -533,7 +565,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.placement.stop();
 
     const wp: GpxWaypoint = { lat: latlng.lat, lon: latlng.lng, categories: [], photos: [], isPublic: false };
-    const marker = L.marker(latlng, { icon: createWaypointIcon(wp) });
+    const marker = L.marker(latlng, { icon: this.waypointIcon(wp) });
     marker.on('click', (e) => {
       L.DomEvent.stopPropagation(e);
       this.activeMarker = marker;
@@ -607,9 +639,10 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
     if (route) {
       const { color, weight } = this.sidebar.plannedDetails();
+      const activeColor = untracked(() => this.themeService.resolveRouteColor(color));
       this.routeLayer = L.polyline(
         route.points.map((p): L.LatLngTuple => [p.lat, p.lon]),
-        { color, weight, opacity: 0.85, lineJoin: 'round' },
+        { color: activeColor, weight, opacity: 0.85, lineJoin: 'round' },
       ).addTo(this.plannedRouteGroup);
       // Outside planning mode a click shows the route stats; in planning mode it reaches the map and sets a point
       this.routeLayer.on('click', (e: L.LeafletMouseEvent) => {
@@ -651,7 +684,6 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.forgetWaypoints(this.gpxLayerGroup);
     this.trackLines.clear();
     this.trackHitLines.clear();
-    this.trackHitLines.clear();
 
     // 1. Draw tracks and routes
     for (const track of data.tracks) {
@@ -672,12 +704,13 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         );
       }
 
-            const lines: L.Polyline[] = [];
+      const lines: L.Polyline[] = [];
       this.trackLines.set(track, lines);
       const hitLines: L.Polyline[] = [];
       this.trackHitLines.set(track, hitLines);
+      const trackColor = this.themeService.resolveRouteColor(track.color);
 
-            for (const seg of track.segments) {
+      for (const seg of track.segments) {
         if (seg.points.length > 0) {
           const hitPolyline = L.polyline(seg.points, {
             weight: 22,
@@ -696,7 +729,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
           for (const piece of pieces) {
             const polyline = L.polyline(piece.points, {
-              color: piece.level === undefined ? track.color : shadeColor(track.color, piece.level),
+              color: piece.level === undefined ? trackColor : shadeColor(trackColor, piece.level),
               weight: track.weight,
               opacity: 0.85,
               lineJoin: 'round',
@@ -716,7 +749,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
                                                 
     // 2. Draw waypoints
     for (const wp of data.waypoints) {
-      const marker = L.marker([wp.lat, wp.lon], {icon: createWaypointIcon(wp)});
+      const marker = L.marker([wp.lat, wp.lon], { icon: this.waypointIcon(wp) });
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         this.activeMarker = marker;
@@ -853,7 +886,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         if (this.loadedWaypointIds.has(wp.id)) continue;
         this.loadedWaypointIds.add(wp.id);
       }
-      const marker = L.marker([wp.lat, wp.lon], { icon: createWaypointIcon(wp) });
+      const marker = L.marker([wp.lat, wp.lon], { icon: this.waypointIcon(wp) });
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         this.activeMarker = marker;
@@ -966,7 +999,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.nearbyMarkers.clear();
     for (const route of routes) {
       const category = route.category.toLowerCase() as RouteCategory;
-      const color = ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981';
+      const color = this.themeService.resolveRouteColor(ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981');
       const marker = L.marker([route.startLatitude, route.startLongitude], {
         icon: createRouteStartIcon(color),
         riseOnHover: true,
@@ -1040,14 +1073,18 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   private drawPublicRoute(details: RouteDetails, animate = false): void {
     if (!this.map || !this.publicRouteLayer) return;
     this.publicRouteLayer.clearLayers();
+    this.publicRouteLine = undefined;
+    this.publicRouteStartMarker = undefined;
+    this.publicRouteCategory = undefined;
     if (details.points.length === 0) return;
 
     const latLngs = details.points.map((p): L.LatLngTuple => [p.latitude, p.longitude]);
     const category = details.route.category.toLowerCase() as RouteCategory;
-    const color = ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981';
+    this.publicRouteCategory = category;
+    const color = this.themeService.resolveRouteColor(ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981');
 
     const result = evaluatePublicRoute(details.route, details.points, this.routeFilter.filters());
-    L.polyline(latLngs, {
+    this.publicRouteLine = L.polyline(latLngs, {
       color,
       weight: 5,
       opacity: 0.9,
@@ -1055,7 +1092,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       dashArray: result.visibility === 'near' ? '8 8' : undefined,
     }).addTo(this.publicRouteLayer);    
     if (!this.nearbyMarkers.has(details.route.id)) {
-      L.marker(latLngs[0], { icon: createRouteStartIcon(color), title: details.route.name })
+      this.publicRouteStartMarker = L.marker(latLngs[0], { icon: createRouteStartIcon(color), title: details.route.name })
         .bindTooltip(details.route.name)
         .addTo(this.publicRouteLayer);
     }
@@ -1090,6 +1127,52 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
       this.nearbyMarkers.delete(routeId);
     }
     this.publicRouteLayer?.clearLayers();
+    this.publicRouteLine = undefined;
+    this.publicRouteStartMarker = undefined;
+    this.publicRouteCategory = undefined;
+  }
+
+  private waypointIcon(wp: GpxWaypoint): L.DivIcon {
+    return createWaypointIcon(wp, this.themeService.waypointColor());
+  }
+
+  /** Re-applies the active global waypoint color (or category defaults) to all map markers. */
+  private refreshWaypointColors(): void {
+    for (const [wp, { marker }] of this.waypointMarkers) {
+      marker.setIcon(this.waypointIcon(wp));
+    }
+    if (this.ghostMarker) {
+      this.ghostMarker.setIcon(this.waypointIcon({ lat: 0, lon: 0, isPublic: false }));
+    }
+  }
+
+  /** Re-applies the active global route color (or category/track defaults) to all routes and start pins. */
+  private refreshRouteColors(): void {
+    for (const [track, lines] of this.trackLines) {
+      const baseColor = track.color || ROUTE_CATEGORY_CONFIG[track.category ?? 'hiking'].defaultColor;
+      const color = this.themeService.resolveRouteColor(baseColor);
+      this.styleLines(lines, { color });
+    }
+
+    if (this.routeLayer) {
+      const plannedColor = this.themeService.resolveRouteColor(this.sidebar.plannedDetails().color);
+      this.routeLayer.setStyle({ color: plannedColor });
+    }
+
+    for (const route of this.nearbyRoutes) {
+      const marker = this.nearbyMarkers.get(route.id);
+      if (!marker) continue;
+      const category = route.category.toLowerCase() as RouteCategory;
+      const baseColor = ROUTE_CATEGORY_CONFIG[category]?.defaultColor ?? '#10b981';
+      marker.setIcon(createRouteStartIcon(this.themeService.resolveRouteColor(baseColor)));
+    }
+
+    if (this.publicRouteCategory) {
+      const baseColor = ROUTE_CATEGORY_CONFIG[this.publicRouteCategory]?.defaultColor ?? '#10b981';
+      const color = this.themeService.resolveRouteColor(baseColor);
+      this.publicRouteLine?.setStyle({ color });
+      this.publicRouteStartMarker?.setIcon(createRouteStartIcon(color));
+    }
   }
 
   //POP-UP Showing Info
@@ -1228,7 +1311,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.selectedWaypoint.set({ ...wp });
 
     if (this.activeMarker) {
-      this.activeMarker.setIcon(createWaypointIcon(wp));
+      this.activeMarker.setIcon(this.waypointIcon(wp));
     }
 
     this.isNewWaypoint.set(false);
@@ -1268,7 +1351,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
           target.photos = saved.photos;
         }
         this.selectedWaypoint.set({ ...wp });
-        this.activeMarker?.setIcon(createWaypointIcon(wp));
+        this.activeMarker?.setIcon(this.waypointIcon(wp));
         this.gpxService.showNotification({ type: 'success', message: 'Waypoint published.' });
       },
       error: () => {

@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_THEME_ID,
   INTERFACE_THEMES,
+  MAP_COLOR_OPTIONS,
+  ROUTE_COLOR_STORAGE_KEY,
   THEME_STORAGE_KEY,
   ThemeService,
+  WAYPOINT_COLOR_STORAGE_KEY,
 } from './theme.service';
 
 describe('ThemeService', () => {
@@ -72,11 +75,48 @@ describe('ThemeService', () => {
   it('resets back to the default theme', () => {
     const service = TestBed.inject(ThemeService);
     service.setTheme('burgundy');
+    service.setRouteColor('crimson');
+    service.setWaypointColor('violet');
 
     service.reset();
 
     expect(service.activeTheme().id).toBe(DEFAULT_THEME_ID);
+    expect(service.routeColor()).toBeNull();
+    expect(service.waypointColor()).toBeNull();
     expect(service.isDefault()).toBe(true);
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe(DEFAULT_THEME_ID);
+    expect(localStorage.getItem(ROUTE_COLOR_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(WAYPOINT_COLOR_STORAGE_KEY)).toBeNull();
+  });
+
+  it('persists and resolves custom map route and waypoint colors', () => {
+    const service = TestBed.inject(ThemeService);
+    const crimson = MAP_COLOR_OPTIONS.find((c) => c.id === 'crimson')!;
+    const violet = MAP_COLOR_OPTIONS.find((c) => c.id === 'violet')!;
+
+    expect(service.resolveRouteColor('#10b981')).toBe('#10b981');
+
+    service.setRouteColor('crimson');
+    service.setWaypointColor('violet');
+
+    expect(service.routeColor()).toEqual(crimson);
+    expect(service.waypointColor()).toEqual(violet);
+    expect(service.isDefault()).toBe(false);
+    expect(service.resolveRouteColor('#10b981')).toBe(crimson.color);
+    expect(localStorage.getItem(ROUTE_COLOR_STORAGE_KEY)).toBe('crimson');
+    expect(localStorage.getItem(WAYPOINT_COLOR_STORAGE_KEY)).toBe('violet');
+  });
+
+  it('restores saved map colors on initialization and ignores invalid ids', () => {
+    localStorage.setItem(ROUTE_COLOR_STORAGE_KEY, 'emerald');
+    localStorage.setItem(WAYPOINT_COLOR_STORAGE_KEY, 'invalid-color');
+
+    const service = TestBed.inject(ThemeService);
+
+    expect(service.routeColor()?.id).toBe('emerald');
+    expect(service.waypointColor()).toBeNull();
+
+    service.setRouteColor('unknown');
+    expect(service.routeColor()?.id).toBe('emerald');
   });
 });
