@@ -1,6 +1,8 @@
 <section class="panel-section search-section" aria-labelledby="sidebar-search-title">
   <h3 id="sidebar-search-title" class="section-title">Search routes</h3>
 
+  <!-- The search box, with the buttons the host puts next to it ([search-actions]) -->
+  <div class="search-bar-row">
   <div class="search-input-wrap">
     <svg class="search-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -16,6 +18,11 @@
     </button>
     }
   </div>
+  <ng-content select="[search-actions]" />
+  </div>
+
+  <!-- Panel the host shows between the search box and the results ([search-panel]) -->
+  <ng-content select="[search-panel]" />
 
   @if (selectedPlace(); as place) {
   <div class="place-header">
