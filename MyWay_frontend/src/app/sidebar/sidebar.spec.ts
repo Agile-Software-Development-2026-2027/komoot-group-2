@@ -4,9 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Sidebar } from './sidebar';
-import { ROUTE_ENDPOINTS } from '../config/api.config';
+import { FOLDER_ENDPOINTS, ROUTE_ENDPOINTS } from '../config/api.config';
 import { OPEN_METEO_GEOCODING_URL } from '../services/geocoding.service';
 import { SidebarService } from '../services/sidebar.service';
+import { RouteFilterService } from '../services/route-filter.service';
 import { ThemeService } from '../services/theme.service';
 import { RoutePlannerService } from '../services/route-planner.service';
 import { OPEN_METEO_ELEVATION_URL } from '../services/elevation.service';
@@ -73,9 +74,15 @@ describe('Sidebar', () => {
     expect(panel().classList).not.toContain('open');
   });
 
-  it('should invite the user to pick a route while none is selected', () => {
-    expect(host.querySelector('.empty-state')?.textContent).toContain('Click on a route on the map');
+  it('should start on Home with only the search bar and the saved folders', () => {
+    expect(sidebar.screen().view).toBe('home');
+    expect(host.querySelector('.panel-brand')?.textContent).toContain('MyWay');
+    expect(host.querySelector('.panel-back')).toBeNull();
+    expect(host.querySelector('.home-search')).toBeTruthy();
+    expect(host.querySelector('.section-heading')?.textContent).toContain('Your saved folders');
     expect(host.querySelector('.stats-grid')).toBeNull();
+    expect(host.querySelector('.empty-state')).toBeNull();
+    expect(host.querySelector('.filters-card')).toBeNull();
   });
 
   it('should show the stats and photos of a clicked GPX route', async () => {
@@ -362,5 +369,182 @@ describe('Sidebar', () => {
     expect(host.querySelector('.track-style-label')?.textContent).toContain('Custom color');
 
     themeService.reset();
+  });
+});
+
+function base64Url(value: object): string {
+  return btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Unsigned JWT-shaped token: enough for the frontend to consider the user logged in */
+function fakeJwt(): string {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  return `${base64Url({ alg: 'HS256' })}.${base64Url({ sub: 'mario@example.com', iat: 1, exp })}.signature`;
+}
+
+const FOLDERS = [
+  { id: 1, name: 'Dolomites' },
+  { id: 2, name: 'Weekend rides' },
+  { id: 3, name: 'Lakes' },
+  { id: 4, name: 'Coast' },
+  { id: 5, name: 'Winter' },
+];
+
+describe('Sidebar navigation', () => {
+  let fixture: ComponentFixture<Sidebar>;
+  let sidebar: SidebarService;
+  let http: HttpTestingController;
+  let host: HTMLElement;
+
+  beforeEach(async () => {
+    localStorage.setItem('myway.jwt', fakeJwt()); // the folders of a logged-in user are loaded
+    await TestBed.configureTestingModule({
+      imports: [Sidebar],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(Sidebar);
+    sidebar = TestBed.inject(SidebarService);
+    http = TestBed.inject(HttpTestingController);
+    host = fixture.nativeElement as HTMLElement;
+    sidebar.open();
+    await fixture.whenStable();
+    http.expectOne(FOLDER_ENDPOINTS.folders).flush(FOLDERS);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  const title = () => host.querySelector('.panel-title')?.textContent?.trim();
+  /** Clicks like a user does: the button gets the focus, then the click */
+  const click = async (button: HTMLButtonElement) => {
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+  };
+  const button = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!;
+  const pressEscape = async (target: Element) => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+  };
+
+  it('should open Search from the Home search bar, focus its box and go back with Back or Esc', async () => {
+    await click(button('.home-search'));
+    expect(sidebar.screen().view).toBe('search');
+    expect(title()).toBe('Search');
+    expect(button('.panel-back').getAttribute('aria-label')).toBe('Back');
+    expect(document.activeElement).toBe(host.querySelector('.search-input'));
+
+    await pressEscape(host.querySelector('.search-input')!);
+    expect(sidebar.screen().view).toBe('home');
+    expect(document.activeElement).toBe(host.querySelector('.panel-brand'));
+
+    await click(button('.home-search'));
+    await click(button('.panel-back'));
+    expect(sidebar.screen().view).toBe('home');
+  });
+
+  it('should hide the filters by default and keep them when their panel is hidden again', async () => {
+    await click(button('.home-search'));
+    const toggle = () => button('.filters-toggle');
+    expect(host.querySelector('.filters-card')).toBeNull();
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().getAttribute('aria-label')).toBe('Show filters');
+    expect(host.querySelector('.filters-badge')).toBeNull();
+
+    await click(toggle());
+    expect(host.querySelector('.filters-card')).toBeTruthy();
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(sidebar.mode()).toBe('filters'); // the radar button on the map looks active
+
+    const cycling = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.filters-card .category-select-chip'),
+    ).find((chip) => chip.textContent?.trim() === 'cycling')!;
+    await click(cycling);
+    expect(host.querySelector('.filters-badge')?.textContent?.trim()).toBe('1');
+
+    await click(toggle());
+    expect(host.querySelector('.filters-card')).toBeNull();
+    expect(TestBed.inject(RouteFilterService).filters().category).toBe('cycling');
+    expect(toggle().classList).toContain('has-filters');
+    expect(host.querySelector('.filters-badge')?.textContent?.trim()).toBe('1');
+    expect(toggle().getAttribute('aria-label')).toBe('Show filters (1 active)');
+  });
+
+  it('should open the filters from the map radar button on the Search screen', async () => {
+    sidebar.showFilters();
+    await fixture.whenStable();
+    expect(title()).toBe('Search');
+    expect(host.querySelector('.filters-card')).toBeTruthy();
+  });
+
+  it('should list the folders on Home and in "Your saved folders", and go back one screen at a time', async () => {
+    const shownFolders = () => FOLDERS.filter((f) => host.querySelector('.panel-body')!.textContent!.includes(f.name));
+    expect(shownFolders()).toHaveLength(4); // Home shows only the first ones
+
+    await click(button('.section-heading .filter-link')); // See all
+    expect(title()).toBe('Your saved folders');
+    expect(host.querySelector('.home-search')).toBeNull();
+    expect(host.querySelectorAll('.folders-grid button')).toHaveLength(5);
+
+    await click(host.querySelectorAll<HTMLButtonElement>('.folders-grid button')[1]);
+    http
+      .expectOne((req) => req.url === FOLDER_ENDPOINTS.savedRoutes && req.params.get('folderId') === '2')
+      .flush([{ id: 7, name: 'Sella Ronda' }]);
+    await fixture.whenStable();
+    expect(title()).toBe('Weekend rides');
+    expect(host.querySelector('.panel-body')?.textContent).toContain('Sella Ronda');
+
+    await click(button('.panel-back'));
+    expect(title()).toBe('Your saved folders');
+    await click(button('.panel-back'));
+    expect(sidebar.screen().view).toBe('home');
+  });
+
+  it('should open Route stats for a new route and go back to the screen it came from', async () => {
+    await click(button('.home-search'));
+    TestBed.inject(RoutePlannerService).route.set({
+      points: [
+        { lat: 41.89, lon: 12.49 },
+        { lat: 41.9, lon: 12.45 },
+      ],
+      distanceMeters: 4093.9,
+      durationSeconds: 3276.4,
+    });
+    await fixture.whenStable();
+    http.expectOne((req) => req.url === OPEN_METEO_ELEVATION_URL).flush({ elevation: [21, 48] });
+    await fixture.whenStable();
+
+    expect(title()).toBe('Route stats');
+    expect(host.querySelector('.route-caption')?.textContent).toContain('Created route');
+
+    await click(button('.panel-back'));
+    expect(sidebar.screen().view).toBe('search');
+    await click(button('.panel-back'));
+    expect(sidebar.screen().view).toBe('home');
+  });
+
+  it('should leave Route stats when its route is cleared', async () => {
+    sidebar.showTrack(GPX_TRACK, []);
+    await fixture.whenStable();
+    expect(title()).toBe('Route stats');
+
+    sidebar.clearSelection();
+    await fixture.whenStable();
+    expect(sidebar.screen().view).toBe('home');
+  });
+
+  it('should keep the current screen when the sidebar is collapsed and opened again', async () => {
+    await click(button('.section-heading .filter-link'));
+    expect(button('.panel-close').getAttribute('aria-label')).toBe('Collapse sidebar');
+
+    await click(button('.panel-close'));
+    expect(sidebar.isOpen()).toBe(false);
+
+    sidebar.open();
+    await fixture.whenStable();
+    expect(title()).toBe('Your saved folders');
   });
 });

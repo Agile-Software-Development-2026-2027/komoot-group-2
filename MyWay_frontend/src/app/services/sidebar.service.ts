@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { ElevationStats, computeElevationStats } from '../utils/route-stats';
@@ -49,6 +49,17 @@ export type ElevationSource = 'gpx' | 'open-meteo';
 //the sidebar shows the stats of a route and filters
 export type SidebarMode = 'route' | 'filters';
 
+/** Screens of the sidebar: only one is shown at a time */
+export type SidebarView = 'home' | 'search' | 'folders' | 'folder' | 'routeStats';
+
+export interface SidebarScreen {
+  view: SidebarView;
+  /** Folder shown by the 'folder' screen */
+  folderId?: number;
+}
+
+const HOME_SCREEN: SidebarScreen = { view: 'home' };
+
 export type ElevationState =
   | { status: 'idle' }
   | { status: 'loading' }
@@ -66,7 +77,15 @@ export class SidebarService {
   private readonly gpxService = inject(GpxService);
 
   readonly isOpen = signal(false);
-  readonly mode = signal<SidebarMode>('route');
+  /** Screens visited so far, the last one is shown: Back returns to the one before. Home is always first. */
+  private readonly history = signal<SidebarScreen[]>([HOME_SCREEN]);
+  readonly screen = computed(() => this.history()[this.history().length - 1]);
+  /** Filters panel of the Search screen: hiding it keeps the filters as they are */
+  readonly filtersPanelOpen = signal(false);
+  /** 'filters' while the Search screen shows the filters panel (the map's radar button looks active) */
+  readonly mode = computed<SidebarMode>(() =>
+    this.screen().view === 'search' && this.filtersPanelOpen() ? 'filters' : 'route',
+  );
   readonly selectedRoute = signal<SidebarRoute | null>(null);
   readonly elevation = signal<ElevationState>({ status: 'idle' });
   readonly trackColorUpdate = signal<{ track: GpxTrack; color: string; weight: number } | null>(null);
@@ -105,6 +124,12 @@ export class SidebarService {
       }
     });
 
+    // Without a selected route the Route stats screen has nothing to show: go back to the previous one
+    effect(() => {
+      if (this.screen().view === 'routeStats' && this.selectedRoute() === null) {
+        untracked(() => this.back());
+      }
+    });
   }
 
   open(): void {
@@ -116,8 +141,21 @@ export class SidebarService {
   }
   // Opens the sidebar on the filters
   showFilters(): void{
-    this.mode.set('filters');
+    this.navigate('search');
+    this.filtersPanelOpen.set(true);
     this.open();
+  }
+
+  /** Shows a screen and remembers the current one for Back (nothing happens if it is already shown) */
+  navigate(view: SidebarView, folderId?: number): void {
+    const current = this.screen();
+    if (current.view === view && current.folderId === folderId) return;
+    this.history.update((screens) => [...screens, folderId === undefined ? { view } : { view, folderId }]);
+  }
+
+  /** Returns to the previous screen, or to Home when there is none */
+  back(): void {
+    this.history.update((screens) => (screens.length > 1 ? screens.slice(0, -1) : [HOME_SCREEN]));
   }
 
   /** Opens the sidebar on the stats of a GPX track; the file's waypoints provide the photos */
@@ -229,7 +267,7 @@ export class SidebarService {
   private select(route: SidebarRoute): void {
     this.elevationRequest?.unsubscribe();
     this.selectedRoute.set(route);
-    this.mode.set('route');
+    this.navigate('routeStats');
     this.open();
   }
 
