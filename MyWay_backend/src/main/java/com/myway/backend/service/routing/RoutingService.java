@@ -28,23 +28,48 @@ public class RoutingService {
 
     private final RoadGraphLoader roadGraphLoader;
 
+    /** Route between two points (used by the GET endpoint). */
     public RoutingResponseDTO findRoute(RoutingRequestDTO request) {
+        return findRoute(List.of(
+                new GeoPoint(request.getFromLat(), request.getFromLon()),
+                new GeoPoint(request.getToLat(), request.getToLon())));
+    }
+
+    /**
+     * Route that passes through the stops in the given order: the first stop is the start,
+     * the last one is the destination and the others are checkpoints.
+     */
+    public RoutingResponseDTO findRoute(List<GeoPoint> stops) {
         RoadNetwork network = roadGraphLoader.getNetwork();
         RoadGraph graph = network.graph();
-        RoadSnap start = snap(network, request.getFromLat(), request.getFromLon());
-        RoadSnap destination = snap(network, request.getToLat(), request.getToLon());
-        RoadPath path = PathFinder.find(graph, start, destination).orElseThrow(NoRouteFoundException::new);
+
+        // Every stop is checked before any search, so an invalid stop is reported at once
+        List<RoadSnap> snaps = new ArrayList<>();
+        for (int i = 0; i < stops.size(); i++) {
+            GeoPoint stop = stops.get(i);
+            snaps.add(snap(network, stop.latitude(), stop.longitude(), pointLabel(i, stops.size())));
+        }
 
         List<GeoPoint> points = new ArrayList<>();
-        addPoint(points, request.getFromLat(), request.getFromLon());
-        addPoint(points, start.latitude(), start.longitude());
-        for (int node : path.nodes()) {
-            addPoint(points, graph.latitude(node), graph.longitude(node));
-        }
-        addPoint(points, destination.latitude(), destination.longitude());
-        addPoint(points, request.getToLat(), request.getToLon());
+        double distance = 0;
+        for (int i = 0; i < stops.size() - 1; i++) {
+            GeoPoint from = stops.get(i);
+            GeoPoint to = stops.get(i + 1);
+            RoadSnap start = snaps.get(i);
+            RoadSnap destination = snaps.get(i + 1);
+            RoadPath path = PathFinder.find(graph, start, destination).orElseThrow(NoRouteFoundException::new);
 
-        double distance = start.distanceMeters() + path.lengthMeters() + destination.distanceMeters();
+            addPoint(points, from.latitude(), from.longitude());
+            addPoint(points, start.latitude(), start.longitude());
+            for (int node : path.nodes()) {
+                addPoint(points, graph.latitude(node), graph.longitude(node));
+            }
+            addPoint(points, destination.latitude(), destination.longitude());
+            addPoint(points, to.latitude(), to.longitude());
+
+            distance += start.distanceMeters() + path.lengthMeters() + destination.distanceMeters();
+        }
+
         return RoutingResponseDTO.builder()
                 .points(points)
                 .distanceMeters(distance)
@@ -52,9 +77,20 @@ public class RoutingService {
                 .build();
     }
 
-    private static RoadSnap snap(RoadNetwork network, double latitude, double longitude) {
+    /** Name of a stop as the user sees it: the start, "Checkpoint 1", "Checkpoint 2", ..., the destination. */
+    static String pointLabel(int index, int count) {
+        if (index == 0) {
+            return "The starting point";
+        }
+        if (index == count - 1) {
+            return "The destination";
+        }
+        return "Checkpoint " + index;
+    }
+
+    private static RoadSnap snap(RoadNetwork network, double latitude, double longitude, String label) {
         return network.grid().nearest(latitude, longitude, MAX_SNAP_DISTANCE_METERS)
-                .orElseThrow(PointTooFarFromRoadException::new);
+                .orElseThrow(() -> new PointTooFarFromRoadException(label));
     }
 
     private static void addPoint(List<GeoPoint> points, double latitude, double longitude) {

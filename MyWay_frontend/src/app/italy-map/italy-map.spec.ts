@@ -150,8 +150,10 @@ describe('ItalyMap', () => {
   });
 
   it('should mark the start and destination and show the route summary', async () => {
-    routePlanner.start.set({ lat: 41.89, lon: 12.49 });
-    routePlanner.end.set({ lat: 41.9, lon: 12.45 });
+        routePlanner.points.set([
+      { lat: 41.89, lon: 12.49 },
+      { lat: 41.9, lon: 12.45 },
+    ]);
     routePlanner.route.set({
       points: [
         { lat: 41.89, lon: 12.49 },
@@ -166,6 +168,53 @@ describe('ItalyMap', () => {
     expect(host.querySelector('.route-marker-end')).toBeTruthy();
     expect(host.querySelector('.route-panel')?.textContent).toContain('4.1 km · 55 min');
     expect(host.querySelector('.route-panel-btn.primary')?.textContent).toContain('Export GPX');
+  });
+
+  
+  it('should mark each checkpoint with its number', async () => {
+    routePlanner.points.set([
+      { lat: 41.89, lon: 12.49 },
+      { lat: 41.895, lon: 12.47 },
+      { lat: 41.9, lon: 12.45 },
+    ]);
+    await fixture.whenStable();
+
+    const checkpoints = host.querySelectorAll('.route-marker-checkpoint');
+    expect(checkpoints).toHaveLength(1);
+    expect(checkpoints[0].textContent).toBe('1');
+    expect(host.querySelector('.route-marker-start')).toBeTruthy();
+    expect(host.querySelector('.route-marker-end')).toBeTruthy();
+  });
+
+  
+  it('should list the route points and swap or remove them from the panel', async () => {
+    const swapSpy = vi.spyOn(routePlanner, 'swapPoints').mockImplementation(() => {});
+    const removeSpy = vi.spyOn(routePlanner, 'removeCheckpoint').mockImplementation(() => {});
+    component.togglePlanningMode();
+    routePlanner.points.set([
+      { lat: 41.89, lon: 12.49 },
+      { lat: 41.895, lon: 12.47 },
+      { lat: 41.9, lon: 12.45 },
+    ]);
+    await fixture.whenStable();
+
+    const stops = host.querySelectorAll<HTMLLIElement>('.route-stop');
+    expect(stops).toHaveLength(3);
+    expect(stops[0].textContent).toContain('Start');
+    expect(stops[1].textContent).toContain('Checkpoint 1');
+    expect(stops[2].textContent).toContain('Destination');
+
+    // The first point cannot go up, the last cannot go down, only checkpoints can be removed
+    expect(stops[0].querySelector<HTMLButtonElement>('.route-stop-up')!.disabled).toBe(true);
+    expect(stops[2].querySelector<HTMLButtonElement>('.route-stop-down')!.disabled).toBe(true);
+    expect(stops[0].querySelector('.route-stop-remove')).toBeNull();
+    expect(stops[2].querySelector('.route-stop-remove')).toBeNull();
+
+    stops[1].querySelector<HTMLButtonElement>('.route-stop-down')!.click();
+    expect(swapSpy).toHaveBeenCalledWith(1, 2);
+
+    stops[1].querySelector<HTMLButtonElement>('.route-stop-remove')!.click();
+    expect(removeSpy).toHaveBeenCalledWith(1);
   });
 
   it('should draw a searched public route and smoothly zoom to it when focused from the sidebar', async () => {
