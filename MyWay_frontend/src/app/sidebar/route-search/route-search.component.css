@@ -18,6 +18,18 @@
   align-items: center;
 }
 
+/* Search box and the buttons the host puts next to it */
+.search-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-bar-row .search-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
 .search-input-icon {
   position: absolute;
   left: 11px;

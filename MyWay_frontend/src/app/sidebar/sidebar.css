@@ -834,3 +834,146 @@
 .btn-secondary.filter-reset {
   margin-top: 28px;
 }
+
+/* ---- Sidebar screens (one at a time): header with Back, Home, Search, Your saved folders ---- */
+.panel-nav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 10px;
+}
+
+/* Same look as the collapse button */
+.panel-back {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.panel-back:hover,
+.panel-back:focus-visible {
+  background: #e2e8f0;
+  color: #0f172a;
+  outline: none;
+}
+
+.panel-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ui-primary);
+}
+
+/* Home: looks like the search box and opens the Search screen */
+.home-search {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 9px 12px 9px 34px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #94a3b8;
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: text;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.home-search:hover,
+.home-search:focus-visible {
+  border-color: var(--ui-accent);
+  background: #ffffff;
+  outline: none;
+}
+
+.home-search-icon {
+  position: absolute;
+  left: 11px;
+  color: #94a3b8;
+}
+
+/* Section title with a link on the right ("See all") */
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.folders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Search: button next to the search box that shows or hides the filters */
+.filters-toggle {
+  position: relative;
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #64748b;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.filters-toggle:hover,
+.filters-toggle:focus-visible,
+.filters-toggle.open {
+  border-color: var(--ui-accent);
+  background: #ffffff;
+  color: #0f172a;
+  outline: none;
+}
+
+.filters-toggle.has-filters {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-hover);
+}
+
+.filters-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--ui-accent);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.search-filters-panel {
+  margin-top: 16px;
+}

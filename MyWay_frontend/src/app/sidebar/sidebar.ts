@@ -1,4 +1,16 @@
-import { Component, computed, effect, inject, signal, WritableSignal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  WritableSignal,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ROUTE_CATEGORY_CONFIG, calculateEstimatedDuration } from '../italy-map/italy-map';
@@ -6,7 +18,8 @@ import { GpxService, GpxTrack, GpxTrackSegment, ParsedGpx, RouteCategory, RouteD
 import { SidebarService } from '../services/sidebar.service';
 import { ThemeService } from '../services/theme.service';
 import { RouteFilterService } from '../services/route-filter.service';
-import {  INITIAL_RADIUS_SLIDE_MAX_KM,
+import {  ALL_DIFFICULTIES,
+  INITIAL_RADIUS_SLIDE_MAX_KM,
   INITIAL_TIME_SLIDE_MAX_HOUR,
   DEFAULT_TIME_HOUR,
   DEFAULT_RADIUS_KM,
@@ -81,10 +94,12 @@ function formatHours(hours: number): string {
   if (min > 0) parts.push(`${min}min`);
   return parts.join(' ') || '0min';
 }
+/** Folders listed on the Home screen: "See all" opens the full list */
+const HOME_FOLDERS_COUNT = 4;
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouteSearchComponent],
+  imports: [RouteSearchComponent, NgTemplateOutlet],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.css',
 })
@@ -502,6 +517,64 @@ protected saveTrackChanges(): void {
   /** Name chosen by the user for the route to save (pre-filled with the current name) */
   protected readonly routeNameToSave = signal('');
 
+  // Navigation between the sidebar screens: one screen at a time, the state lives in SidebarService
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  protected readonly screen = this.sidebar.screen;
+
+  /** Title in the header of every screen but Home (which shows the brand) */
+  protected readonly screenTitle = computed(() => {
+    switch (this.screen().view) {
+      case 'search':
+        return 'Search';
+      case 'folders':
+        return 'Your saved folders';
+      case 'folder':
+        // the folder whose routes are listed (saving a route lists the folder it was saved in)
+        return this.userFolders().find((f) => f.id === this.activeFolderIdForRoutes())?.name ?? 'Folder';
+      case 'routeStats':
+        return 'Route stats';
+      default:
+        return 'MyWay';
+    }
+  });
+
+  protected readonly homeFolders = computed(() => this.userFolders().slice(0, HOME_FOLDERS_COUNT));
+
+  /** Filters in use, shown on the filters button of the Search screen */
+  protected readonly activeFiltersCount = computed(() => {
+    const f = this.filters();
+    return [
+      f.difficulties.length < ALL_DIFFICULTIES.length,
+      f.center !== null, // the radius applies only once its center is chosen
+      f.time !== null,
+      f.totKm !== null,
+      f.maxAltitude < MAX_ALTITUDE_METERS,
+      f.category !== null,
+    ].filter(Boolean).length;
+  });
+
+  protected readonly filtersToggleLabel = computed(() => {
+    const action = this.sidebar.filtersPanelOpen() ? 'Hide filters' : 'Show filters';
+    const count = this.activeFiltersCount();
+    return count > 0 ? `${action} (${count} active)` : action;
+  });
+
+  protected toggleFiltersPanel(): void {
+    this.sidebar.filtersPanelOpen.update((open) => !open);
+  }
+
+  /** Esc in the Search screen goes back (instead of clearing the search box) */
+  protected closeSearch(event: Event): void {
+    event.preventDefault();
+    this.sidebar.back();
+  }
+
+  protected openFolder(folderId: number): void {
+    this.fetchRoutesForFolder(folderId);
+    this.sidebar.navigate('folder', folderId);
+  }
+
   constructor() {
     // Folders are per user: load them on login, clear them on logout
     effect(() => {
@@ -512,6 +585,26 @@ protected saveTrackChanges(): void {
         this.savedRoutes.set([]);
         this.activeFolderIdForRoutes.set(null);
       }
+    });
+
+    // On a new screen the focus moves to its header, or to the search box on Search. Only when the
+    // focus was already in the sidebar: a route opened from the map does not take it from the map.
+    effect(() => {
+      const { view } = this.screen();
+      untracked(() => {
+        const panel = this.host.nativeElement.querySelector<HTMLElement>('.sidebar-panel');
+        if (!panel?.contains(document.activeElement)) return;
+        afterNextRender(
+          () => {
+            const target =
+              view === 'search'
+                ? panel.querySelector<HTMLElement>('app-route-search .search-input')
+                : panel.querySelector<HTMLElement>('.panel-title, .panel-brand');
+            target?.focus();
+          },
+          { injector: this.injector },
+        );
+      });
     });
   }
 
