@@ -3,14 +3,67 @@
 
 @if (planningMode() || routePlanner.route()) {
   <div class="route-panel" role="status" aria-live="polite">
-    <span class="route-panel-text">{{ routeHint() }}</span>
-    @if (routePlanner.route()) {
-      <button type="button" class="route-panel-btn primary" (click)="routePlanner.exportGpx()">
-        Export GPX
-      </button>
-    }
-    @if (routePlanner.start()) {
-      <button type="button" class="route-panel-btn" (click)="routePlanner.clear()">Clear</button>
+    <div class="route-panel-row">
+      <span class="route-panel-text">{{ routeHint() }}</span>
+      @if (routePlanner.route()) {
+        <button type="button" class="route-panel-btn primary" (click)="routePlanner.exportGpx()">
+          Export GPX
+        </button>
+      }
+      @if (routePlanner.start()) {
+        <button type="button" class="route-panel-btn" (click)="routePlanner.clear()">Clear</button>
+      }
+    </div>
+
+    <!-- Points of the route in travel order: they can be swapped with the next/previous one -->
+    @let stops = routePlanner.points();
+    @if (stops.length >= 2) {
+      <ol class="route-stops" aria-label="Route points">
+        @for (stop of stops; track $index; let i = $index, first = $first, last = $last) {
+          <li class="route-stop">
+            <span
+              class="route-stop-badge"
+              [class.is-start]="first"
+              [class.is-end]="last"
+              [class.is-checkpoint]="!first && !last">
+              {{ first ? 'A' : last ? 'B' : i }}
+            </span>
+            <span class="route-stop-name">
+              {{ routePointName(i, stops.length) }}
+              <small>{{ stop.lat.toFixed(4) }}, {{ stop.lon.toFixed(4) }}</small>
+            </span>
+            <button
+              type="button"
+              class="route-stop-btn route-stop-up"
+              [disabled]="first || routePlanner.loading()"
+              (click)="routePlanner.swapPoints(i, i - 1)"
+              [attr.aria-label]="'Move ' + routePointName(i, stops.length) + ' up'"
+              title="Move up">
+              &uarr;
+            </button>
+            <button
+              type="button"
+              class="route-stop-btn route-stop-down"
+              [disabled]="last || routePlanner.loading()"
+              (click)="routePlanner.swapPoints(i, i + 1)"
+              [attr.aria-label]="'Move ' + routePointName(i, stops.length) + ' down'"
+              title="Move down">
+              &darr;
+            </button>
+            @if (!first && !last) {
+              <button
+                type="button"
+                class="route-stop-btn route-stop-remove"
+                [disabled]="routePlanner.loading()"
+                (click)="routePlanner.removeCheckpoint(i)"
+                [attr.aria-label]="'Remove ' + routePointName(i, stops.length)"
+                title="Remove checkpoint">
+                &times;
+              </button>
+            }
+          </li>
+        }
+      </ol>
     }
   </div>
 }

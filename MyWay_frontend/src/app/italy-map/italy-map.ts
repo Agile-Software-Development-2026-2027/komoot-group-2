@@ -20,8 +20,7 @@ import { AuthService } from '../services/auth.service';
 import { GpxService, ParsedGpx, GpxWaypoint, WaypointCategory, GpxTrack, RouteCategory, RouteDifficulty } from '../services/gpx.service';
 import { WaypointPlacementService } from '../services/waypoint-placement.service';
 import { TrackStyleHandler } from '../services/track-style-handler.service';
-import { LatLon, PlannedRoute, RoutePlannerService } from '../services/route-planner.service';
-import { SIDEBAR_MAP_OVERLAP_PX, SidebarService } from '../services/sidebar.service';
+import { LatLon, PlannedRoute, RoutePlannerService, routePointName } from '../services/route-planner.service';import { SIDEBAR_MAP_OVERLAP_PX, SidebarService } from '../services/sidebar.service';
 import { calculateRouteDifficulty } from '../utils/route-difficulty';
 import { computeElevationStats, formatDistance, formatDuration } from '../utils/route-stats';
 import { NearbyRoute, NEARBY_ROUTES_RADIUS_KM, RouteDetails, RoutePublishingService, RoutePoint } from '../services/route-publishing.service';
@@ -76,6 +75,17 @@ const END_ICON = L.divIcon({
   iconSize: [26, 26],
   iconAnchor: [13, 13],
 });
+
+
+/** Numbered marker of a checkpoint of the planned route (1, 2, ...) */
+function createCheckpointIcon(number: number): L.DivIcon {
+  return L.divIcon({
+    className: 'route-marker route-marker-checkpoint',
+    html: String(number),
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+  });
+}
 
 const CATEGORY_STYLES: Record<WaypointCategory, { svg: string; bgGradient: string; label: string }> = {
   'fountain': {
@@ -267,13 +277,18 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
   /** When active, clicks on the map set the start and destination of a route */
   public readonly planningMode = signal(false);
 
-  protected readonly routeHint = computed(() => {
+    /** Start, Checkpoint 1, ..., Destination: used by the list of route points */
+  protected readonly routePointName = routePointName;
+    protected readonly routeHint = computed(() => {
     const route = this.routePlanner.route();
     if (this.routePlanner.loading()) return 'Calculating route…';
-    if (route) return `${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`;
+    if (route) {
+      const summary = `${formatDistance(route.distanceMeters)} · ${formatDuration(route.durationSeconds)}`;
+      return this.planningMode() ? `${summary} · Click on the map to add a checkpoint` : summary;
+    }
     if (!this.routePlanner.start()) return 'Click on the map to set the starting point';
     if (!this.routePlanner.end()) return 'Click on the map to set the destination';
-    return 'Click on the map to start a new route';
+    return 'Click on the map to add a checkpoint';
   });
 
   private map?: L.Map;
@@ -388,13 +403,8 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
 
     // Redraw the start/end markers and the planned route whenever they change
     this.plannedRouteGroup = L.featureGroup().addTo(this.map);
-    effect(
-      () =>
-        this.renderPlannedRoute(
-          this.routePlanner.start(),
-          this.routePlanner.end(),
-          this.routePlanner.route(),
-        ),
+        effect(
+      () => this.renderPlannedRoute(this.routePlanner.points(), this.routePlanner.route()),
       { injector: this.injector },
     );
 
@@ -631,7 +641,7 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
     this.mapContainer.nativeElement.classList.toggle('planning-mode', enabled);
   }
 
-  private renderPlannedRoute(start: LatLon | null, end: LatLon | null, route: PlannedRoute | null): void {
+  private renderPlannedRoute(stops: LatLon[], route: PlannedRoute | null): void {
     if (!this.map || !this.plannedRouteGroup) return;
 
     this.plannedRouteGroup.clearLayers();
@@ -651,11 +661,14 @@ export class ItalyMap implements AfterViewInit, OnDestroy {
         this.sidebar.showPlannedRoute(route);
       });
     }
-    if (start) {
-      L.marker([start.lat, start.lon], { icon: START_ICON, title: 'Start' }).addTo(this.plannedRouteGroup);
-    }
-    if (end) {
-      L.marker([end.lat, end.lon], { icon: END_ICON, title: 'Destination' }).addTo(this.plannedRouteGroup);
+
+    // A = start, B = destination, numbers = checkpoints in travel order
+    for (let i = 0; i < stops.length; i++) {
+      const isStart = i === 0;
+      const isDestination = stops.length >= 2 && i === stops.length - 1;
+      const icon = isStart ? START_ICON : isDestination ? END_ICON : createCheckpointIcon(i);
+      L.marker([stops[i].lat, stops[i].lon], { icon, title: routePointName(i, stops.length) })
+        .addTo(this.plannedRouteGroup);
     }
   }
 
