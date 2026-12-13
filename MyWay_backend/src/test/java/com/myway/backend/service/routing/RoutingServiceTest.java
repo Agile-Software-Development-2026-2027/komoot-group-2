@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -50,8 +51,64 @@ class RoutingServiceTest {
 
     @Test
     void pointTooFarFromAnyRoadIsRejected() {
-        assertThrows(PointTooFarFromRoadException.class,
+        PointTooFarFromRoadException e = assertThrows(PointTooFarFromRoadException.class,
                 () -> service.findRoute(request(41.100, 16.005, 41.000, 16.015)));
+
+        assertTrue(e.getMessage().startsWith("The starting point is too far"));
+    }
+
+    @Test
+    void routePassesThroughTheCheckpointBetweenStartAndDestination() {
+        GeoPoint start = new GeoPoint(41.0005, 16.005);
+        GeoPoint checkpoint = new GeoPoint(41.0005, 16.012);
+        GeoPoint destination = new GeoPoint(41.0005, 16.018);
+
+        RoutingResponseDTO route = service.findRoute(List.of(start, checkpoint, destination));
+
+        List<GeoPoint> points = route.getPoints();
+        assertEquals(start, points.getFirst());
+        assertEquals(destination, points.getLast());
+        int checkpointIndex = points.indexOf(checkpoint);
+        assertTrue(checkpointIndex > 0 && checkpointIndex < points.size() - 1);
+
+        // The road is left and joined again at the checkpoint: 4 connectors in total
+        double connector = GeoUtils.haversineMeters(41.0005, 16.005, 41.000, 16.005);
+        double onRoad = GeoUtils.haversineMeters(41.000, 16.005, 41.000, 16.018);
+        assertEquals(4 * connector + onRoad, route.getDistanceMeters(), 1);
+    }
+
+    @Test
+    void checkpointTooFarFromAnyRoadIsRejectedWithItsNumber() {
+        List<GeoPoint> stops = List.of(
+                new GeoPoint(41.0005, 16.005),
+                new GeoPoint(41.100, 16.010),
+                new GeoPoint(41.0005, 16.015));
+
+        PointTooFarFromRoadException e = assertThrows(PointTooFarFromRoadException.class,
+                () -> service.findRoute(stops));
+
+        assertTrue(e.getMessage().startsWith("Checkpoint 1 is too far"));
+    }
+
+    @Test
+    void destinationTooFarFromAnyRoadIsRejected() {
+        List<GeoPoint> stops = List.of(
+                new GeoPoint(41.0005, 16.005),
+                new GeoPoint(41.0005, 16.010),
+                new GeoPoint(41.100, 16.015));
+
+        PointTooFarFromRoadException e = assertThrows(PointTooFarFromRoadException.class,
+                () -> service.findRoute(stops));
+
+        assertTrue(e.getMessage().startsWith("The destination is too far"));
+    }
+
+    @Test
+    void stopsAreNamedAsTheUserSeesThem() {
+        assertEquals("The starting point", RoutingService.pointLabel(0, 4));
+        assertEquals("Checkpoint 1", RoutingService.pointLabel(1, 4));
+        assertEquals("Checkpoint 2", RoutingService.pointLabel(2, 4));
+        assertEquals("The destination", RoutingService.pointLabel(3, 4));
     }
 
     private static RoutingRequestDTO request(double fromLat, double fromLon, double toLat, double toLon) {

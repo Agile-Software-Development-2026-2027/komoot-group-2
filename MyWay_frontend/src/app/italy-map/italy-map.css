@@ -17,15 +17,106 @@
   transform: translateX(-50%);
   z-index: 1000;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45%;
+  overflow-y: auto;
   padding: 8px 12px;
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
   font-size: 14px;
   color: var(--ui-primary);
+}
+
+.route-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   white-space: nowrap;
+}
+
+/* List of the route points (start, checkpoints, destination) */
+.route-stops {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.route-stop {
+  display: grid;
+  grid-template-columns: 24px 1fr 28px 28px 28px;
+  align-items: center;
+  gap: 6px;
+}
+
+.route-stop-badge {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font: 700 12px/1 sans-serif;
+}
+
+.route-stop-badge.is-start {
+  background: #2e7d32;
+}
+
+.route-stop-badge.is-end {
+  background: #c62828;
+}
+
+.route-stop-badge.is-checkpoint {
+  background: #f59e0b;
+}
+
+.route-stop-name {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.route-stop-name small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.route-stop-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #d5dbe7;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.route-stop-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.route-stop-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.route-stop-remove:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
 }
 
 .route-panel-btn {
@@ -66,6 +157,11 @@
 
 :host ::ng-deep .route-marker-end {
   background: #c62828;
+}
+
+:host ::ng-deep .route-marker-checkpoint {
+  background: #f59e0b;
+  font-size: 12px;
 }
 
 .map-container {
