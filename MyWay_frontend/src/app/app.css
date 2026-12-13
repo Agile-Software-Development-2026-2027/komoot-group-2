@@ -2,8 +2,11 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh; /* on mobile, 100vh is taller than the visible area */
   background: #eef1f6;
   position: relative;
+  /* The app fills the window: the page itself never scrolls (each page scrolls inside itself) */
+  overflow: clip;
 }
 
 .content {
@@ -12,6 +15,8 @@
   min-height: 0;
   padding: 16px;
   box-sizing: border-box;
+  /* The closed sidebar waits outside the right edge: without this it widened the page */
+  overflow: clip;
 }
 
 /* Toast Notifications */
